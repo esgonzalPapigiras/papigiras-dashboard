@@ -1,0 +1,18 @@
+.passenger-role {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  gap: .28rem;
+  padding: .16rem .46rem;
+  border-radius: .45rem;
+  background: #e6f2ed;
+  color: #185844;
+  white-space: nowrap;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: .75rem;
+  line-height: 1.35;
+}
+.passenger-role i { font-size: 1rem; line-height: 1; }
+.passenger-role[data-role="Acompañante"] { background: #e9eef9; color: #304b7a; }
+.passenger-role[data-role="Sin clasificar"] { background: #eeefed; color: #4c5752; }

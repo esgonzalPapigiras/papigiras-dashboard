@@ -1,178 +1,95 @@
-<div class="main-content" style="width: 100%; padding: 20px">
-  <div class="container-fluid" style="width: 100%; padding: 20px">
-    <div class="row">
-      <div class="col-md-12" style="width: 100%; padding: 20px">
-        <!-- Acciones (si necesitas otras, déjalas aquí) -->
-        <div class="button-container" style="display:flex; gap:15px; justify-content:start; margin-bottom:10px;">
-          <!-- Ejemplo: botón extra -->
-          <!-- <button mat-raised-button color="primary" (click)="algunaAccion()">Acción</button> -->
-        </div>
-        <div class="card">
-          <div class="card-header card-header-danger">
-            <h4 class="card-title">Pasajeros</h4>
-          </div>
-          <div class="card-body">
-            <!-- Resumen arriba -->
-            <section class="resumen-wrapper mat-elevation-z1"
-              style="margin:12px 0 4px; padding:8px 12px; border-radius:8px; background:#fafafa;">
-              <div class="resumen-title" style="font-weight:600; margin-bottom:6px;">Resumen participantes</div>
-              <ul class="resumen-ul" style="list-style:none; margin:0; padding:0;">
-                <li style="display:flex; align-items:center; padding:6px 0; border-bottom:1px solid #eee;">
-                  <span>Hombres</span><span style="flex:1;"></span>
-                  <strong>{{ data?.detalle?.cantidadHombres || 0 }}</strong>
-                </li>
-                <li style="display:flex; align-items:center; padding:6px 0; border-bottom:1px solid #eee;">
-                  <span>Mujeres</span><span style="flex:1;"></span>
-                  <strong>{{ data?.detalle?.cantidadMujeres || 0 }}</strong>
-                </li>
-                <li style="display:flex; align-items:center; padding:6px 0; border-bottom:1px solid #eee;">
-                  <span>Acomp. Femenino</span><span style="flex:1;"></span>
-                  <strong>{{ data?.detalle?.acompananteFemenino || 0 }}</strong>
-                </li>
-                <li style="display:flex; align-items:center; padding:6px 0; border-bottom:1px solid #eee;">
-                  <span>Acomp. Masculino</span><span style="flex:1;"></span>
-                  <strong>{{ data?.detalle?.acompananteMasculino || 0 }}</strong>
-                </li>
-                <li class="total" style="display:flex; align-items:center; padding:6px 0; border-top:2px solid #ddd;">
-                  <span>Total</span><span style="flex:1;"></span>
-                  <strong>{{ total || (data?.detalle?.tourSalesStudentCount || 0) }}</strong>
-                </li>
-              </ul>
+<header class="roster-head">
+  <span class="head-symbol" aria-hidden="true"><mat-icon>groups</mat-icon></span>
+  <div class="heading-copy">
+    <h2 mat-dialog-title>Nómina de pasajeros</h2>
+    <p *ngIf="context">{{ context }}</p>
+  </div>
+  <div class="head-total" aria-live="polite"><strong>{{ total ?? '—' }}</strong><span>en total</span></div>
+  <button type="button" class="icon-action close-roster" mat-dialog-close aria-label="Cerrar ventana" title="Cerrar nómina"><mat-icon>close</mat-icon></button>
+</header>
 
-              <div class="acciones-resumen" style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
-                <button mat-stroked-button color="primary" (click)="ObtenerListaAlumnos()">Refrescar lista</button>
-                <button mat-stroked-button (click)="refreshCounts()">Refrescar conteos</button>
-              </div>
-            </section>
-            <!-- Grupo de tabs (solo 1 tab en este caso) -->
-            <mat-tab-group>
-              <mat-tab label="Alumnos">
-                <!-- Tabla -->
-                <table mat-table [dataSource]="dataSourceAlumnos" matSort #sortAlumn="matSort" class="mat-elevation-z8"
-                  style="width:100%; margin-top:10px;">
+<div class="roster-scroll" #scrollArea>
+  <fieldset class="group-switch">
+    <legend class="sr-label">Grupo de pasajeros</legend>
+    <label *ngFor="let type of groups" class="group-choice" [class.chosen]="group === type.key">
+      <input type="radio" name="roster-group" [attr.aria-label]="type.label" [checked]="group === type.key" (change)="selectGroup(type.key)">
+      <span class="group-copy"><strong>{{ type.label }}</strong><small>{{ breakdown(type.key) }}</small></span>
+      <span class="group-count">{{ lists[type.key]?.length ?? '—' }}</span>
+    </label>
+  </fieldset>
 
-                  <!-- Identificación -->
-                  <ng-container matColumnDef="passengersIdentification">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Identificación</th>
-                    <td mat-cell *matCellDef="let a">{{ a.passengersIdentification }}</td>
-                  </ng-container>
-
-                  <!-- Nombres -->
-                  <ng-container matColumnDef="passengersNames">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Nombres</th>
-                    <td mat-cell *matCellDef="let a">{{ a.passengersNames }}</td>
-                  </ng-container>
-
-                  <!-- Apellidos -->
-                  <ng-container matColumnDef="passengersFatherLastName">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Apellidos</th>
-                    <td mat-cell *matCellDef="let a">
-                      {{ (a.passengersFatherLastName || '') + ' ' + (a.passengersMotherLastName || '') }}
-                    </td>
-                  </ng-container>
-
-                  <!-- Talla -->
-                  <ng-container matColumnDef="passengersSize">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Talla</th>
-                    <td mat-cell *matCellDef="let a">{{ a.passengersSize }}</td>
-                  </ng-container>
-
-                  <!-- Dieta -->
-                  <ng-container matColumnDef="passengersDiet">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Dieta</th>
-                    <td mat-cell *matCellDef="let a">{{ a.passengersDiet }}</td>
-                  </ng-container>
-
-                  <!-- Acompañante: Nombre -->
-                  <ng-container matColumnDef="namePassengersAttorney">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Acomp. Nombre</th>
-                    <td mat-cell *matCellDef="let a">{{ a.namePassengersAttorney }}</td>
-                  </ng-container>
-
-                  <!-- Acompañante: Email -->
-                  <ng-container matColumnDef="emailPassengersAttorney">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Acomp. Email</th>
-                    <td mat-cell *matCellDef="let a">{{ a.emailPassengersAttorney }}</td>
-                  </ng-container>
-
-                  <!-- Acompañante: Teléfono -->
-                  <ng-container matColumnDef="phonePassengersAttorney">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Acomp. Teléfono</th>
-                    <td mat-cell *matCellDef="let a">{{ a.phonePassengersAttorney }}</td>
-                  </ng-container>
-
-                  <!-- Acciones -->
-                  <ng-container matColumnDef="acciones">
-                    <th mat-header-cell *matHeaderCellDef>Acciones</th>
-                    <td mat-cell *matCellDef="let a" style="display:flex; gap:6px; align-items:center;">
-                      <button mat-icon-button [color]="a.medicalRecord ? 'accent' : 'primary'"
-                        (click)="medicalRecord(a)" matTooltip="Ficha Médica">
-                        <mat-icon>medical_information</mat-icon>
-                      </button>
-                      <button mat-icon-button color="primary" (click)="openViewDialog(a)" matTooltip="Editar">
-                        <mat-icon>edit</mat-icon>
-                      </button>
-                      <button mat-icon-button color="primary" (click)="eliminarPasajero(a)" matTooltip="Eliminar">
-                        <mat-icon>delete</mat-icon>
-                      </button>
-                    </td>
-                  </ng-container>
-
-                  <tr mat-header-row *matHeaderRowDef="displayedColumnsAlumnos"></tr>
-                  <tr mat-row *matRowDef="let a; columns: displayedColumnsAlumnos;"></tr>
-                </table>
-
-                <mat-paginator #paginatorAlumn [pageSizeOptions]="[5, 10, 25, 100]"
-                  aria-label="Paginación alumnos"></mat-paginator>
-
-              </mat-tab>
-              <mat-tab label="Acompañantes">
-                <table mat-table [dataSource]="dataSourceAcompanantes" matSort #sortAcompanantes="matSort" class="mat-elevation-z8"
-                  style="width:100%; margin-top:10px;">
-                  <ng-container matColumnDef="passengersIdentification">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Identificación</th>
-                    <td mat-cell *matCellDef="let a">{{ a.passengersIdentification }}</td>
-                  </ng-container>
-                  <ng-container matColumnDef="passengersNames">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Nombre</th>
-                    <td mat-cell *matCellDef="let a">{{ a.passengersNames }}</td>
-                  </ng-container>
-                  <ng-container matColumnDef="passengersFatherLastName">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Apellidos</th>
-                    <td mat-cell *matCellDef="let a">{{ a.passengersFatherLastName }}
-                    </td>
-                  </ng-container>
-                  <ng-container matColumnDef="passengersPhone">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Teléfono</th>
-                    <td mat-cell *matCellDef="let a">{{ a.passengersPhone }}</td>
-                  </ng-container>
-                  <ng-container matColumnDef="passengersEmail">
-                    <th mat-header-cell *matHeaderCellDef mat-sort-header>Email</th>
-                    <td mat-cell *matCellDef="let a">{{ a.passengersEmail }}</td>
-                  </ng-container>
-                  <ng-container matColumnDef="acciones">
-                    <th mat-header-cell *matHeaderCellDef>Acciones</th>
-                    <td mat-cell *matCellDef="let a">
-                      <button mat-icon-button color="primary" (click)="openAdultDialog(a)">
-                        <mat-icon>edit</mat-icon>
-                      </button>
-                      <button mat-icon-button color="warn" (click)="eliminarAcompanante(a)">
-                        <mat-icon>delete</mat-icon>
-                      </button>
-                    </td>
-                  </ng-container>
-                  <tr mat-header-row *matHeaderRowDef="displayedColumnsAcompanantes"></tr>
-                  <tr mat-row *matRowDef="let a; columns: displayedColumnsAcompanantes;"></tr>
-                </table>
-                <mat-paginator #paginatorAcompanantes [pageSizeOptions]="[5, 10, 25, 100]"
-                  aria-label="Paginación acompañantes"></mat-paginator>
-              </mat-tab>
-            </mat-tab-group>
-
-          </div>
-        </div>
-
-      </div>
+  <div class="roster-toolbar">
+    <label class="roster-search">
+      <mat-icon aria-hidden="true">search</mat-icon>
+      <input type="search" placeholder="Buscar por nombre, RUT o contacto" aria-label="Buscar en la nómina" [(ngModel)]="query" (ngModelChange)="apply(true)">
+    </label>
+    <div class="sort-controls">
+      <label class="sort-field"><span>Ordenar por</span><select aria-label="Ordenar por" [(ngModel)]="orderBy" (ngModelChange)="apply(true)">
+        <option value="">Orden original</option>
+        <option *ngFor="let field of columns" [value]="field.key">{{ field.label }}</option>
+      </select><mat-icon class="select-arrow" aria-hidden="true">expand_more</mat-icon></label>
+      <button type="button" class="icon-action" [disabled]="!orderBy" (click)="reverse()" [attr.aria-label]="descending ? 'Orden descendente. Cambiar a ascendente' : 'Orden ascendente. Cambiar a descendente'" title="Invertir orden"><mat-icon>{{ descending ? 'arrow_downward' : 'arrow_upward' }}</mat-icon></button>
     </div>
+    <button type="button" class="icon-action" (click)="refresh()" aria-label="Actualizar nómina y conteos" title="Actualizar nómina"><mat-icon>refresh</mat-icon></button>
+    <app-report-button [snapshot]="exportRoster" label="la nómina filtrada" [disabled]="!filtered.length"></app-report-button>
+  </div>
+
+  <div *ngIf="errors[group]" class="list-message" role="alert"><mat-icon aria-hidden="true">error_outline</mat-icon><strong>No se pudo cargar la lista de {{ groupLabel.toLowerCase() }}.</strong><button type="button" (click)="refresh()">Reintentar</button></div>
+  <div *ngIf="!errors[group] && !lists[group]" class="list-message" role="status">Cargando {{ groupLabel.toLowerCase() }}…</div>
+  <div *ngIf="lists[group] && !filtered.length" class="list-message" role="status">
+    <mat-icon aria-hidden="true">{{ query.trim() ? 'search' : 'people_outline' }}</mat-icon>
+    <strong>{{ query.trim() ? 'Sin coincidencias en ' + groupLabel.toLowerCase() : 'Sin ' + groupLabel.toLowerCase() + ' en esta gira' }}.</strong>
+    <button *ngIf="query.trim()" type="button" (click)="clearSearch()">Limpiar búsqueda</button>
+  </div>
+
+  <div *ngIf="pageRows.length" class="roster-list" [class.adult-list]="group === 'adults'" [class.consultation]="readOnly">
+    <div class="roster-grid table-labels" aria-hidden="true">
+      <span>{{ group === 'students' ? 'Alumno' : 'Acompañante' }}</span>
+      <span *ngIf="group === 'students'">Datos de viaje</span>
+      <span>{{ group === 'students' ? 'Contacto del apoderado' : 'Contacto' }}</span>
+      <span *ngIf="group === 'students'">Ficha médica</span>
+      <span *ngIf="!readOnly"></span>
+    </div>
+    <ul [attr.aria-label]="groupLabel">
+      <li class="roster-grid passenger" *ngFor="let person of pageRows; trackBy: trackPassenger">
+        <div class="identity">
+          <strong>{{ fullName(person) || 'Nombre sin registrar' }}</strong>
+          <span>RUT {{ person.passengersIdentification || 'sin registrar' }}</span>
+        </div>
+        <div class="travel" *ngIf="group === 'students'">
+          <span class="mobile-label">Datos de viaje</span>
+          <span><small>Talla</small> {{ person.passengersSize || '—' }}</span>
+          <span><small>Dieta</small> {{ person.passengersDiet || '—' }}</span>
+        </div>
+        <div class="contact">
+          <span class="mobile-label">{{ group === 'students' ? 'Contacto del apoderado' : 'Contacto' }}</span>
+          <strong *ngIf="group === 'students' && person.namePassengersAttorney">{{ person.namePassengersAttorney }}</strong>
+          <span *ngIf="(group === 'students' ? person.emailPassengersAttorney : person.passengersEmail) as mail"><mat-icon aria-hidden="true">mail_outline</mat-icon><span><span class="sr-label">Correo </span>{{ mail }}</span></span>
+          <span *ngIf="(group === 'students' ? person.phonePassengersAttorney : person.passengersPhone) as phone"><mat-icon aria-hidden="true">phone</mat-icon><span><span class="sr-label">Teléfono </span>{{ phone }}</span></span>
+          <small *ngIf="group === 'students' ? !person.namePassengersAttorney && !person.emailPassengersAttorney && !person.phonePassengersAttorney : !person.passengersEmail && !person.passengersPhone">Sin contacto registrado</small>
+        </div>
+        <div class="medical" *ngIf="group === 'students'">
+          <span class="mobile-label">Ficha médica</span>
+          <span class="medical-state" [class.complete]="person.medicalRecord === true" [class.pending]="person.medicalRecord === false">{{ person.medicalRecord === true ? 'Completa' : person.medicalRecord === false ? 'Pendiente' : 'Sin información' }}</span>
+          <button type="button" *ngIf="person.medicalRecord === true || (person.medicalRecord === false && !readOnly)" [attr.data-edicion]="person.medicalRecord ? null : ''" (click)="medicalRecord(person)" [attr.aria-label]="(person.medicalRecord ? 'Ver ficha médica' : 'Completar ficha médica') + ' de ' + fullName(person)">
+            {{ person.medicalRecord ? 'Ver ficha' : 'Completar' }}<mat-icon aria-hidden="true">arrow_forward</mat-icon>
+          </button>
+        </div>
+        <button *ngIf="!readOnly" data-edicion type="button" class="icon-action row-menu" [matMenuTriggerFor]="personMenu" [matMenuTriggerData]="{person:person}" [attr.aria-label]="'Acciones de ' + fullName(person)" title="Acciones del pasajero"><mat-icon>more_horiz</mat-icon></button>
+      </li>
+    </ul>
   </div>
 </div>
+
+<footer class="roster-pager" *ngIf="filtered.length">
+  <span class="page-range" aria-live="polite">{{ first + 1 }}–{{ first + pageRows.length }} de {{ filtered.length }} {{ filtered.length === 1 ? (group === 'students' ? 'alumno' : 'acompañante') : groupLabel.toLowerCase() }}</span>
+  <label class="size-field">Por página <select aria-label="Filas por página" [(ngModel)]="pageSize" (ngModelChange)="apply(true)"><option *ngFor="let size of sizes" [ngValue]="size">{{ size }}</option></select><mat-icon class="select-arrow" aria-hidden="true">expand_more</mat-icon></label>
+  <div><button class="icon-action" type="button" [disabled]="!page" (click)="goPage(-1)" aria-label="Página anterior"><mat-icon>chevron_left</mat-icon></button>
+    <button class="icon-action" type="button" [disabled]="first + pageRows.length >= filtered.length" (click)="goPage(1)" aria-label="Página siguiente"><mat-icon>chevron_right</mat-icon></button></div>
+</footer>
+<mat-menu #personMenu="matMenu" xPosition="before">
+  <ng-template matMenuContent let-person="person">
+    <button type="button" data-edicion mat-menu-item (click)="edit(person)"><mat-icon>edit</mat-icon>Editar pasajero</button>
+    <button type="button" data-edicion mat-menu-item (click)="remove(person)"><mat-icon color="warn">delete_outline</mat-icon>Eliminar registro</button>
+  </ng-template>
+</mat-menu>

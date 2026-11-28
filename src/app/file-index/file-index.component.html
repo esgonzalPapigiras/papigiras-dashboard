@@ -1,0 +1,72 @@
+<section class="archive" aria-label="Índice de archivos de gira">
+  <div class="archive-tools">
+    <label class="quick-search"><span class="mi material-icons" aria-hidden="true">search</span>
+      <input type="search" aria-label="Buscar una gira" placeholder="Buscar una gira" [(ngModel)]="filters.query" (ngModelChange)="filter()">
+    </label>
+    <label class="season"><span>Temporada</span>
+      <select [ngModel]="season" (ngModelChange)="selectSeason($event)">
+        <option value="*">Todas</option><option *ngFor="let s of seasons" [value]="s">{{s}}</option>
+      </select>
+    </label>
+    <button class="tool" type="button" [disabled]="loading" (click)="refresh()"><span class="mi material-icons" aria-hidden="true">refresh</span>Actualizar</button>
+    <button *ngIf="csv" class="tool" type="button" [disabled]="!visible.length" (click)="downloadCsv()"><span class="mi material-icons" aria-hidden="true">file_download</span>Descargar</button>
+    <ng-content></ng-content>
+  </div>
+
+  <fieldset class="filters">
+    <legend>Filtrar giras</legend>
+    <div class="fields">
+      <label>Código de gira<input type="search" placeholder="Escribir código" [(ngModel)]="filters.code" (ngModelChange)="filter()"></label>
+      <label>Destino<input type="search" list="archive-destinations" placeholder="Todos" [(ngModel)]="filters.destination" (ngModelChange)="filter()"></label>
+      <label>Colegio<input type="search" list="archive-schools" placeholder="Todos" [(ngModel)]="filters.school" (ngModelChange)="filter()"></label>
+      <label>Fecha de salida<input type="date" [(ngModel)]="filters.departure" (ngModelChange)="filter()"></label>
+      <label>Coordinador<input type="search" list="archive-team" placeholder="Todos" [(ngModel)]="filters.coordinator" (ngModelChange)="filter()"></label>
+    </div>
+    <datalist id="archive-destinations"><option *ngFor="let s of destinations" [value]="s"></option></datalist>
+    <datalist id="archive-schools"><option *ngFor="let s of schools" [value]="s"></option></datalist>
+    <datalist id="archive-team"><option *ngFor="let s of team" [value]="s"></option></datalist>
+  </fieldset>
+
+  <div class="results-head">
+    <div class="result-count" aria-live="polite"><strong>{{received ? visible.length : '—'}}</strong> {{received && visible.length === 1 ? 'gira' : 'giras'}}
+      <button *ngIf="filtered" type="button" class="reset" (click)="clear()">Limpiar filtros</button></div>
+    <div class="switch" role="group" aria-label="Visualización de las giras">
+      <button type="button" [attr.aria-pressed]="view === 'folders'" (click)="setView('folders')"><span class="mi material-icons" aria-hidden="true">grid_view</span>Carpetas</button>
+      <button type="button" [attr.aria-pressed]="view === 'list'" (click)="setView('list')"><span class="mi material-icons" aria-hidden="true">view_list</span>Lista</button>
+    </div>
+  </div>
+  <p *ngIf="error" role="alert" class="notice">{{error}} <button type="button" (click)="refresh()" [disabled]="loading">Reintentar</button></p>
+  <p *ngIf="compatibility && received" class="status">Los recuentos se consultan al mostrar cada carpeta. Una raya indica una cantidad aún sin confirmar.</p>
+  <p *ngIf="loading" role="status" class="status">{{received ? 'Actualizando carpetas…' : 'Cargando carpetas…'}}</p>
+  <p *ngIf="received && !visible.length" class="empty">{{filtered ? 'Ninguna gira coincide con los filtros.' : 'No hay giras en esta temporada.'}}</p>
+
+  <ng-template #totals let-t>
+    <span class="amount" title="Documentos de gira e internos"><b>{{t.documents ?? '—'}}</b> {{t.documents === 1 ? 'documento' : 'documentos'}}</span>
+    <span class="amount" title="Fotos cargadas en los hitos de esta gira"><b>{{t.photos ?? '—'}}</b> {{t.photos === 1 ? 'foto de hito' : 'fotos de hitos'}}</span>
+    <span class="amount" title="Vouchers cargados"><b>{{t.vouchers ?? '—'}}</b> {{t.vouchers === 1 ? 'voucher' : 'vouchers'}}</span>
+  </ng-template>
+
+  <div *ngIf="view === 'folders'" class="folder-grid">
+    <button #archiveEntry [attr.data-trip-id]="t.id" *ngFor="let t of visible; trackBy: trackTour" type="button" class="trip-card" (click)="opened.emit(t)">
+      <span class="card-top"><span class="folder-sign mi material-icons" aria-hidden="true">folder</span>
+        <span class="course" *ngIf="t.course">Curso {{t.course}}</span><span class="open mi material-icons" aria-hidden="true">arrow_forward</span></span>
+      <strong class="school">{{t.school}}</strong>
+      <span class="code"><small>Código</small> {{t.code || 'Sin código'}}</span>
+      <span class="detail"><span class="mi material-icons" aria-hidden="true">place</span><span><small>Destino</small>{{t.destination || 'Sin destino'}}</span></span>
+      <span class="detail"><span class="mi material-icons" aria-hidden="true">event</span><span><small>Salida</small>{{dateLabel(t.departure)}}</span></span>
+      <span class="detail"><span class="mi material-icons" aria-hidden="true">people</span><span><small>Coordinación</small>{{t.coordinators.join(' · ') || (t.teamPending ? 'Por consultar' : unassigned)}}</span></span>
+      <span class="totals"><ng-container *ngTemplateOutlet="totals; context: {$implicit:t}"></ng-container></span>
+    </button>
+  </div>
+  <div *ngIf="view === 'list' && visible.length" class="table-wrap">
+    <table aria-label="Giras y archivos cargados"><thead><tr><th scope="col">Colegio y curso</th><th scope="col">Código de gira</th><th scope="col">Destino</th><th scope="col">Fecha de salida</th><th scope="col">Coordinadores</th><th scope="col" class="num" title="Documentos de gira e internos">Documentos</th><th scope="col" class="num">Fotos de hitos</th><th scope="col" class="num">Vouchers</th></tr></thead>
+      <tbody><tr #archiveEntry [attr.data-trip-id]="t.id" *ngFor="let t of visible; trackBy: trackTour">
+        <td class="who"><button type="button" (click)="opened.emit(t)" [attr.aria-label]="'Abrir carpeta de ' + t.school + ' ' + t.course + ' ' + t.code">{{t.school}}</button><small *ngIf="t.course">Curso {{t.course}}</small></td>
+        <td data-label="Código" class="code-cell">{{t.code || 'Sin código'}}</td><td data-label="Destino">{{t.destination || 'Sin destino'}}</td>
+        <td data-label="Salida"><time [attr.datetime]="t.departure || null">{{dateLabel(t.departure)}}</time></td>
+        <td data-label="Coordinación">{{t.coordinators.join(' · ') || (t.teamPending ? 'Por consultar' : unassigned)}}</td>
+        <td class="num" data-label="Documentos">{{t.documents ?? '—'}}</td><td class="num" data-label="Fotos de hitos">{{t.photos ?? '—'}}</td><td class="num" data-label="Vouchers">{{t.vouchers ?? '—'}}</td>
+      </tr></tbody>
+    </table>
+  </div>
+</section>

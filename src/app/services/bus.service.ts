@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { TripulationBus } from 'app/models/bus';
@@ -11,7 +12,7 @@ import { Observable } from 'rxjs';
 })
 export class BusService {
 
-  url = 'https://stingray-app-9tqd9-djh6d.ondigitalocean.app';
+  url = environment.apiUrl;
   //url = 'http://localhost:8084';
   constructor(private http: HttpClient) { }
 
@@ -24,7 +25,7 @@ export class BusService {
   public busAdd(coordinator: TripulationBus): Observable<any> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
     return this.http.post(this.url.concat('/api/coordinator/web/create'), JSON.stringify(coordinator), { headers });
   }
@@ -36,7 +37,7 @@ export class BusService {
 
   public obtenerBusUpdate(id: number): Observable<BusFullDTO> {
     const headers = new HttpHeaders({
-      'Authorization': `Bearer ${localStorage.getItem('token')}`
+      'Authorization': localStorage.getItem('token') || ''
     });
     return this.http.get<BusFullDTO>(`${this.url}/api/buses/obtainBus/${id}`, { headers });
   }
@@ -44,7 +45,7 @@ export class BusService {
   public updateBus(bus: BusFullDTO, id: number): Observable<BusFullDTO> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`
+      'Authorization': localStorage.getItem('token') || ''
     });
     return this.http.put<BusFullDTO>(`${this.url}/api/buses/updateBus/${id}`, bus, { headers });
   }

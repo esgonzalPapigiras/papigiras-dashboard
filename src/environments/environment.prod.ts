@@ -1,4 +1,6 @@
 export const environment = {
   production: true,
-  googleMapsApiKey: 'AIzaSyCxI0rCnrzCXAVpOBdPAszvmVdi-NygLwo'
+  preview: false,
+  readOnly: false,
+  apiUrl: 'https://stingray-app-9tqd9-djh6d.ondigitalocean.app'
 };

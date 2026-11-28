@@ -1,11 +1,11 @@
-<h2 mat-dialog-title>Ingresar Datos</h2>
+<header class="task-modal-head"><h2 mat-dialog-title>Crear gira</h2><button mat-dialog-close type="button" class="iconbtn" aria-label="Cerrar ventana"><i class="mi" aria-hidden="true">close</i></button></header>
 
 <mat-dialog-content>
-  <form [formGroup]="form">
+  <form [formGroup]="form" class="trip-form"><h3>Fechas del viaje</h3>
 
-    <!-- Fecha Inicio -->
+    <!-- Salida -->
     <mat-form-field class="example-full-width" appearance="fill">
-      <mat-label>Fecha Inicio</mat-label>
+      <mat-label>Salida</mat-label>
       <input matInput [matDatepicker]="picker" formControlName="startDate">
       <mat-datepicker-toggle matSuffix [for]="picker">
         <mat-icon matDatepickerToggleIcon>keyboard_arrow_down</mat-icon>
@@ -13,9 +13,9 @@
       <mat-datepicker #picker></mat-datepicker>
     </mat-form-field>
 
-    <!-- Fecha Término -->
+    <!-- Regreso -->
     <mat-form-field class="example-full-width" appearance="fill">
-      <mat-label>Fecha Término</mat-label>
+      <mat-label>Regreso</mat-label>
       <input matInput [matDatepicker]="picker2" formControlName="endDate">
       <mat-datepicker-toggle matSuffix [for]="picker2">
         <mat-icon matDatepickerToggleIcon>keyboard_arrow_down</mat-icon>
@@ -23,68 +23,32 @@
       <mat-datepicker #picker2></mat-datepicker>
     </mat-form-field>
 
-    <!-- Comuna (ngModel para buscador en panel) -->
-    <mat-form-field appearance="fill">
-      <mat-label>Selecciona una comuna</mat-label>
-      <mat-select
-        [(ngModel)]="selectedComuna"
-        name="selectedComuna"
-        [ngModelOptions]="{ standalone: true }"
-        panelClass="comuna-select-panel"
-        (selectionChange)="onSelectComuna($event.value)"
-      >
-        <!-- input búsqueda dentro del panel -->
-        <mat-option disabled>
-          <mat-form-field appearance="standard" class="filter-input" style="width:100%; margin:0;">
-            <input
-              matInput
-              placeholder="Buscar..."
-              [(ngModel)]="searchTerm"
-              name="searchTermSelect"
-              [ngModelOptions]="{ standalone: true }"
-              (ngModelChange)="onSearchChange()"
-              (click)="$event.stopPropagation()"
-              (keydown)="$event.stopPropagation()"
-            />
-          </mat-form-field>
-        </mat-option>
-
-        <mat-option *ngFor="let comuna of filteredList" [value]="comuna">
-          {{ comuna.communesName }}
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
+    <p *ngIf="form.hasError('dateRange')" class="notice" role="alert">El regreso debe ser igual o posterior a la salida.</p>
+    <h3>Grupo y programa</h3>
+    <div class="tour-lookup">
+      <mat-form-field appearance="fill"><mat-label>Comuna</mat-label>
+        <input matInput type="text" autocomplete="off" [value]="searchTerm" [matAutocomplete]="optionsComuna"
+          (focus)="filteredList=comunnes" (input)="onSelectComuna(null); searchTerm=$any($event.target).value; onSearchChange()">
+        <mat-autocomplete #optionsComuna="matAutocomplete" [displayWith]="showCommune" (optionSelected)="onSelectComuna($event.option.value); searchTerm=showCommune($event.option.value)">
+          <mat-option *ngFor="let row of filteredList" [value]="row">{{showCommune(row)}}</mat-option>
+          <mat-option *ngIf="!filteredList.length" disabled>Sin coincidencias</mat-option>
+        </mat-autocomplete>
+      </mat-form-field>
+      <p *ngIf="catalogFailed.comuna" class="notice" role="alert">No se cargó el catálogo. <button type="button" (click)="obtenerComunas()">Reintentar</button></p>
+    </div>
 
     <!-- Colegio -->
-    <mat-form-field appearance="fill">
-      <mat-label>Selecciona un colegio</mat-label>
-      <mat-select
-        [(ngModel)]="selectedCollege"
-        name="selectedCollege"
-        [ngModelOptions]="{ standalone: true }"
-        panelClass="college-select-panel"
-        (selectionChange)="onSelectCollege($event.value)"
-      >
-        <mat-option disabled>
-          <mat-form-field appearance="standard" class="filter-input" style="width:100%; margin:0;">
-            <input
-              matInput
-              placeholder="Buscar..."
-              [(ngModel)]="searchTermCollege"
-              name="searchTermCollegeSelect"
-              [ngModelOptions]="{ standalone: true }"
-              (ngModelChange)="onSearchChangeCollege()"
-              (click)="$event.stopPropagation()"
-              (keydown)="$event.stopPropagation()"
-            />
-          </mat-form-field>
-        </mat-option>
-
-        <mat-option *ngFor="let college of filteredListCollege" [value]="college">
-          {{ college.name }}
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
+    <div class="tour-lookup">
+      <mat-form-field appearance="fill"><mat-label>Colegio</mat-label>
+        <input matInput type="text" autocomplete="off" [value]="searchTermCollege" [matAutocomplete]="optionsColegio"
+          (focus)="filteredListCollege=colleges" (input)="onSelectCollege(null); searchTermCollege=$any($event.target).value; onSearchChangeCollege()">
+        <mat-autocomplete #optionsColegio="matAutocomplete" [displayWith]="showSchool" (optionSelected)="onSelectCollege($event.option.value); searchTermCollege=showSchool($event.option.value)">
+          <mat-option *ngFor="let row of filteredListCollege" [value]="row">{{showSchool(row)}}</mat-option>
+          <mat-option *ngIf="!filteredListCollege.length" disabled>Sin coincidencias</mat-option>
+        </mat-autocomplete>
+      </mat-form-field>
+      <p *ngIf="catalogFailed.colegio" class="notice" role="alert">No se cargó el catálogo. <button type="button" (click)="obtenerColegios()">Reintentar</button></p>
+    </div>
 
     <!-- Curso -->
     <mat-form-field>
@@ -93,35 +57,17 @@
     </mat-form-field>
 
     <!-- Programa -->
-    <mat-form-field appearance="fill">
-      <mat-label>Selecciona un programa</mat-label>
-      <mat-select
-        [(ngModel)]="selectPrograma"
-        name="selectPrograma"
-        [ngModelOptions]="{ standalone: true }"
-        panelClass="programa-select-panel"
-        (selectionChange)="onSelectProgram($event.value)"
-      >
-        <mat-option disabled>
-          <mat-form-field appearance="standard" class="filter-input" style="width:100%; margin:0;">
-            <input
-              matInput
-              placeholder="Buscar..."
-              [(ngModel)]="searchTermProgram"
-              name="searchTermProgramSelect"
-              [ngModelOptions]="{ standalone: true }"
-              (ngModelChange)="onSearchChangeProgram()"
-              (click)="$event.stopPropagation()"
-              (keydown)="$event.stopPropagation()"
-            />
-          </mat-form-field>
-        </mat-option>
-
-        <mat-option *ngFor="let programas of filteredListProgram" [value]="programas">
-          {{ programas.toursName }}
-        </mat-option>
-      </mat-select>
-    </mat-form-field>
+    <div class="tour-lookup">
+      <mat-form-field appearance="fill"><mat-label>Programa</mat-label>
+        <input matInput type="text" autocomplete="off" [value]="searchTermProgram" [matAutocomplete]="optionsPrograma"
+          (focus)="filteredListProgram=programs" (input)="onSelectProgram(null); searchTermProgram=$any($event.target).value; onSearchChangeProgram()">
+        <mat-autocomplete #optionsPrograma="matAutocomplete" [displayWith]="showProgram" (optionSelected)="onSelectProgram($event.option.value); searchTermProgram=showProgram($event.option.value)">
+          <mat-option *ngFor="let row of filteredListProgram" [value]="row">{{showProgram(row)}}</mat-option>
+          <mat-option *ngIf="!filteredListProgram.length" disabled>Sin coincidencias</mat-option>
+        </mat-autocomplete>
+      </mat-form-field>
+      <p *ngIf="catalogFailed.programa" class="notice" role="alert">No se cargó el catálogo. <button type="button" (click)="obtenerPrograma()">Reintentar</button></p>
+    </div>
 
     <!-- Temporada -->
     <mat-form-field appearance="fill">
@@ -130,10 +76,11 @@
         <mat-option *ngFor="let y of years" [value]="y">{{ y }}</mat-option>
       </mat-select>
     </mat-form-field>
+    <p *ngIf="formMessage" class="notice" role="alert">{{formMessage}}</p>
   </form>
 </mat-dialog-content>
 
 <mat-dialog-actions>
   <button mat-button (click)="onClose()">Cancelar</button>
-  <button mat-button color="primary" (click)="onSave()">Guardar</button>
+  <button data-edicion mat-button color="primary" (click)="onSave()" [disabled]="saving">{{saving ? 'Guardando…' : 'Crear gira'}}</button>
 </mat-dialog-actions>

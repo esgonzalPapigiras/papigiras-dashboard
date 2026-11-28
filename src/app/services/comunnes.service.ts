@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Communes } from 'app/models/communes';
@@ -9,8 +10,7 @@ import { Observable } from 'rxjs';
 })
 export class ComunnesService {
 
-  token = 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJqdGkiOiJhdXRoVG9rZW4iLCJzdWIiOiJhcHBMYW5kZXJvcyIsImF1dGhvcml0aWVzIjpbIlJPTEVfVVNFUiJdLCJpYXQiOjE3Mzk3NTYyNTMsImV4cCI6MTc0MDYyMDI1M30.KzjMglLVW6Sy9IDI4xNoYf8SZU1NAlVCQRQhVZsAaig_c4N0or8JRYkKLv53i20e2I9EAE0GHlA_2bwAd8IDag';
-  url = 'https://stingray-app-9tqd9.ondigitalocean.app';
+  url = environment.apiUrl;
   //url = 'http://localhost:8084';
   constructor(private http: HttpClient) { }
 
@@ -43,7 +43,7 @@ export class ComunnesService {
 
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
 
     return this.http.post(this.url.concat('/api/comunnes/web/create'), JSON.stringify(coordinator), { headers });
@@ -54,7 +54,7 @@ export class ComunnesService {
     const params = new HttpParams().set('id', id.toString());
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
 
 

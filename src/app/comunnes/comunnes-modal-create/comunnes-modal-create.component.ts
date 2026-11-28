@@ -42,7 +42,7 @@ export class ComunnesModalCreateComponent implements OnInit {
               .obtenerOficinas()
               .subscribe((respon) => {
                 this.branch = respon;
-                console.log(this.branch);
+
                 Swal.close();
               });
           },

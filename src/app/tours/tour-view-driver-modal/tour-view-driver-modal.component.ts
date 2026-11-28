@@ -1,202 +1,141 @@
-import { Component, Inject, OnInit, ViewChild } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialog } from '@angular/material/dialog';
-import { MatPaginator } from '@angular/material/paginator';
-import { MatSort } from '@angular/material/sort';
-import { MatTableDataSource } from '@angular/material/table';
-import { TripulationsDTO } from 'app/models/tripulations';
-import { ToursServicesService } from 'app/services/tours-services.service';
-import Swal from 'sweetalert2';
+import { Component, Inject, OnInit } from '@angular/core';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { firstValueFrom, timeout } from 'rxjs';
+import { CountryCode } from 'libphonenumber-js/max';
+import { TripulationsDTO } from '../../models/tripulations';
+import { ToursServicesService } from '../../services/tours-services.service';
+import { includesDriver, initials, today } from '../../operations/season';
+import { TripTask, TripTaskState } from '../trip-sheet';
+import { birthDay, birthInput, birthLabel, driverCard, driverPhone, formatRut, phoneCountries, rutKey, setMaskedInput, validRut } from './driver-fields';
 
-@Component({
-  selector: 'app-tour-view-driver-modal',
-  templateUrl: './tour-view-driver-modal.component.html',
-  styleUrls: ['./tour-view-driver-modal.component.scss']
-})
+@Component({selector:'app-tour-view-driver-modal',templateUrl:'./tour-view-driver-modal.component.html',styleUrls:['./tour-view-driver-modal.component.scss']})
 export class TourViewDriverModalComponent implements OnInit {
+  state = new TripTaskState(this.ref);
+  rows: ReturnType<typeof driverCard>[] = [];
+  draft?: TripulationsDTO;
+  removing?: TripulationsDTO;
+  confirmsCrew = !!this.task.record.addTripulation;
+  loading = true;
+  failed = false;
+  initials = initials;
+  readonly countries = phoneCountries;
+  readonly today = today();
+  country: CountryCode = 'CL';
+  phone = '';
+  birth = '';
+  touched = {rut:false, phone:false, birth:false};
+  private unconfirmed?: {matches: () => boolean; complete: () => void; message: string};
 
-  dataSourceTrip = new MatTableDataSource<TripulationsDTO>();
-  displayedColumnsTrip: string[] = [
-    'tourTripulationNameId',
-    'tourTripulationIdentificationId',
-    'tourTripulationPhoneId',
-    'fechaNacimiento',
-    'acciones'
-  ];
+  constructor(private tours: ToursServicesService, private ref: MatDialogRef<TourViewDriverModalComponent>,
+    @Inject(MAT_DIALOG_DATA) public task: TripTask) {}
+  get id() { return this.task.record.tourSalesId; }
+  ngOnInit() { this.load(); }
 
-  @ViewChild(MatSort) sort!: MatSort;
-  @ViewChild('paginatorTrip') paginator!: MatPaginator;
-
-  constructor(
-    public dialog: MatDialog,
-    @Inject(MAT_DIALOG_DATA) public data: any, // id que necesitas pasar al backend
-    private toursService: ToursServicesService
-  ) { }
-
-  ngOnInit(): void {
-    this.obtenerTripulacion();
+  async load() {
+    this.loading = true; this.failed = false;
+    try {
+      const rows = await firstValueFrom(this.tours.listaTripulantes(this.id).pipe(timeout(18000)));
+      const present = includesDriver(rows);
+      if (present === null) throw new Error('Listado de tripulación incompleto');
+      this.rows = rows.filter(person => Number(person?.tourTripulationTypeId) === 1).map(driverCard);
+      this.task.onDriversRead?.(present);
+      return true;
+    } catch {
+      this.failed = true;
+      this.task.onDriversRead?.(null);
+      return false;
+    } finally { this.loading = false; }
   }
 
-  obtenerTripulacion(): void {
-    Swal.fire({
-      title: 'Cargando...',
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        // Ajusta este método a tu servicio real para listar tripulación
-        this.toursService.listaTripulantes(this.data).subscribe({
-          next: (res: TripulationsDTO[]) => {
-            // Filtrar solo choferes (typeId === 1)
-            const choferes = (res ?? []).filter(t => t.tourTripulationTypeId === 1);
-            console.log(choferes)
-            this.dataSourceTrip = new MatTableDataSource(choferes);
-            this.dataSourceTrip.sort = this.sort;
-            this.dataSourceTrip.paginator = this.paginator;
-          },
-          error: (err) => {
-            console.error(err);
-            Swal.fire({ icon: 'error', title: 'Oops...', text: 'No se pudo cargar la tripulación' });
-          },
-          complete: () => Swal.close()
-        });
-      }
-    });
+  async retryRead() {
+    if (!await this.load() || !this.unconfirmed) return;
+    const check = this.unconfirmed;
+    this.unconfirmed = undefined;
+    if (check.matches()) {
+      check.complete();
+      this.state.notice = check.message;
+      this.state.error = '';
+    } else {
+      this.state.error = 'La consulta se completó y el cambio todavía no aparece. Revisa el listado antes de volver a guardar.';
+    }
   }
 
-  // CREATE
-  async agregarTripulante() {
-    const { value: form } = await Swal.fire({
-      title: 'Agregar Tripulante',
-      html: `
-        <input id="tp-nombre" class="swal2-input" placeholder="Nombre">
-        <input id="tp-ident" class="swal2-input" placeholder="Rut">
-        <input id="tp-fono" class="swal2-input" placeholder="Teléfono">
-        <input id="tp-fecha" class="swal2-input" type="date" placeholder="Fecha Nacimiento">
-        <label style="display:flex; align-items:center; gap:8px; margin:18px 32px 0; text-align:left;">
-          <input id="tp-final" type="checkbox">
-          Marcar la selección de tripulación como finalizada
-        </label>
-      `,
-
-      showCancelButton: true,
-      confirmButtonText: 'Guardar',
-      cancelButtonText: 'Cancelar',
-      focusConfirm: false,
-      preConfirm: () => {
-        const nombre = (document.getElementById('tp-nombre') as HTMLInputElement).value?.trim();
-        const ident = (document.getElementById('tp-ident') as HTMLInputElement).value?.trim();
-        const fono = (document.getElementById('tp-fono') as HTMLInputElement).value?.trim();
-        const fechaInput = document.getElementById('tp-fecha') as HTMLInputElement;
-        const fecha = fechaInput.value;
-        const confirma = (document.getElementById('tp-final') as HTMLInputElement).checked;
-
-        if (!nombre || !ident) {
-          Swal.showValidationMessage('Tipo, Nombre e Identificación son obligatorios');
-          return false;
-        }
-        if (!fechaInput.checkValidity()) {
-          Swal.showValidationMessage('La fecha no es válida. Usa formato YYYY-MM-DD.');
-          return false;
-        }
-        return { nombre, ident, fono, fecha: fecha || null, confirma };
-      }
-    });
-
-    if (!form) return;
-    const dto: TripulationsDTO = {
-      tourTripulationTypeId: 1,
-      tourTripulationNameId: form.nombre,
-      tourTripulationIdentificationId: form.ident,
-      tourTripulationPhoneId: form.fono,
-      tourTripulationDescriptionId: 'conductor',
-      fechaNacimiento: form.fecha || undefined,
-      tripulationBusId: isNaN(form.busId) ? undefined : form.busId,
-      tourSalesId: undefined // setéalo si corresponde
-    };
-
-    Swal.showLoading();
-    // Backend exige ?id=...&confirma=...
-    const id = String(this.data);     // ajusta si tu id viene distinto
-    this.toursService.addTripulationNew(dto, id, form.confirma).subscribe({
-      next: () => {
-        Swal.fire({ icon: 'success', title: 'Creado', text: 'Tripulante agregado' })
-          .then(() => this.obtenerTripulacion());
-      },
-      error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo crear el tripulante' })
-    });
+  private async writeAndConfirm(write: () => Promise<unknown>, matches: () => boolean, complete: () => void, message: string) {
+    const confirmed = await this.state.save(write, async () => {
+      if (await this.load()) return matches();
+      this.unconfirmed = {matches,complete,message};
+      return false;
+    }, message);
+    if (confirmed) complete();
   }
 
-  // UPDATE
-  async editarTripulante(row: TripulationsDTO) {
-    const { value: form } = await Swal.fire({
-      title: 'Editar Tripulante',
-      html: `
-        <input id="tp-nombre" class="swal2-input" placeholder="Nombre" value="${row.tourTripulationNameId ?? ''}">
-        <input id="tp-ident" class="swal2-input" placeholder="Rut" value="${row.tourTripulationIdentificationId ?? ''}">
-        <input id="tp-fono" class="swal2-input" placeholder="Teléfono" value="${row.tourTripulationPhoneId ?? ''}">
-        <input id="tp-fecha" class="swal2-input" type="date" value="${(row.fechaNacimiento ?? '').substring(0, 10)}">
-      `,
-      showCancelButton: true,
-      confirmButtonText: 'Actualizar',
-      cancelButtonText: 'Cancelar',
-      focusConfirm: false,
-      preConfirm: () => {
-        const nombre = (document.getElementById('tp-nombre') as HTMLInputElement).value?.trim();
-        const ident = (document.getElementById('tp-ident') as HTMLInputElement).value?.trim();
-        const fono = (document.getElementById('tp-fono') as HTMLInputElement).value?.trim();
-        const fechaInput = document.getElementById('tp-fecha') as HTMLInputElement;
-        const fecha = fechaInput.value;
-        if (!nombre || !ident) {
-          Swal.showValidationMessage('Tipo, Nombre e Identificación son obligatorios');
-          return false;
-        }
-        // Safari check: if invalid typed date, block
-        if (!fechaInput.checkValidity()) {
-          Swal.showValidationMessage('La fecha no es válida. Usa formato YYYY-MM-DD.');
-          return false;
-        }
-        return { nombre, ident, fono, fecha: fecha || null };
-      }
-    });
-    if (!form) return;
-    const payload: TripulationsDTO = {
-      ...row,
-      tourTripulationTypeId: row.tourTripulationTypeId || 1,
-      tourTripulationNameId: form.nombre,
-      tourTripulationIdentificationId: form.ident,
-      tourTripulationPhoneId: form.fono,
-      fechaNacimiento: form.fecha || undefined,
-      tripulationBusId: isNaN(form.busId) ? undefined : form.busId
-    };
-    Swal.showLoading();
-    // Ajusta el endpoint de update a tu backend real
-    this.toursService.updateTripulation(payload).subscribe({
-      next: () => {
-        Swal.fire({ icon: 'success', title: 'Actualizado', text: 'Tripulante actualizado' })
-          .then(() => this.obtenerTripulacion());
-      },
-      error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo actualizar' })
-    });
+  edit(row?: TripulationsDTO) {
+    if (this.state.readOnly || this.state.busy || this.failed) return;
+    this.state.error = this.state.notice = '';
+    this.removing = undefined;
+    this.draft = row ? {...row, tourTripulationIdentificationId:formatRut(row.tourTripulationIdentificationId)} : {
+      tourTripulationTypeId:1, tourTripulationNameId:'', tourTripulationIdentificationId:'',
+      tourTripulationDescriptionId:'conductor', tourTripulationPhoneId:''};
+    const phone = driverPhone(row?.tourTripulationPhoneId);
+    this.country = phone?.country || 'CL';
+    this.phone = phone?.country ? phone.nationalNumber : row?.tourTripulationPhoneId || '';
+    this.birth = birthLabel(row?.fechaNacimiento);
+    this.touched = {rut:!!row, phone:!!row, birth:!!row};
   }
 
-  // DELETE
-  eliminarTripulante(row: TripulationsDTO) {
-    Swal.fire({
-      title: '¿Eliminar tripulante?',
-      text: `Nombre: ${row.tourTripulationNameId ?? row.tourTripulationIdentificationId ?? ''}`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, eliminar',
-      cancelButtonText: 'Cancelar'
-    }).then(result => {
-      if (!result.isConfirmed || !row.tourTripulationId) return;
-      Swal.showLoading();
-      this.toursService.deleteTripulation(row.tourTripulationId, this.data).subscribe({
-        next: () => {
-          Swal.fire({ icon: 'success', title: 'Eliminado', text: 'Tripulante eliminado' })
-            .then(() => this.obtenerTripulacion());
-        },
-        error: () => Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo eliminar' })
-      });
-    });
+  setRut(input: HTMLInputElement) {
+    this.draft.tourTripulationIdentificationId = setMaskedInput(input,formatRut(input.value));
+    if (rutKey(input.value).length >= 9 || /[^\dK.\s-]/i.test(input.value)) this.touched.rut = true;
+  }
+  setBirth(input: HTMLInputElement) { this.birth = setMaskedInput(input,birthInput(input.value)); }
+  pickDate(iso: string) { this.birth = birthLabel(iso); this.touched.birth = true; }
+  get birthIso() { return birthDay(this.birth); }
+  setPhone(value: string) {
+    this.phone = value;
+    if (value.replace(/\D/g,'').length >= 9 || /[^\d\s()+.-]/.test(value)) this.touched.phone = true;
+    if (!/^\s*(\+|00)/.test(value)) return;
+    const international = driverPhone(value,this.country);
+    if (international?.country) {
+      this.country = international.country;
+      this.phone = international.nationalNumber;
+    }
+  }
+  get rutError() { return !validRut(this.draft?.tourTripulationIdentificationId); }
+  get phoneError() { return !!this.phone.trim() && !driverPhone(this.phone,this.country); }
+  get birthError() { return !!this.birth.trim() && (!this.birthIso || this.birthIso > this.today); }
+  get canSave() {
+    return !!this.draft?.tourTripulationNameId?.trim() && !this.rutError && !this.phoneError && !this.birthError;
+  }
+
+  async save() {
+    if (!this.draft || this.state.readOnly || this.failed || this.loading || this.state.busy) return;
+    this.touched = {rut:true,phone:true,birth:true};
+    if (!this.canSave) return;
+    const d = {...this.draft, tourTripulationNameId:this.draft.tourTripulationNameId.trim(),
+      tourTripulationIdentificationId:formatRut(this.draft.tourTripulationIdentificationId),
+      tourTripulationPhoneId:driverPhone(this.phone,this.country)?.number || '', fechaNacimiento:this.birthIso || undefined};
+    const identity = (rut: string) => rutKey(rut).replace(/^0+(?=\d)/,'');
+    if (this.rows.some(({person}) => identity(person.tourTripulationIdentificationId) === identity(d.tourTripulationIdentificationId)
+        && person.tourTripulationId !== d.tourTripulationId)) {
+      this.state.error = 'Este chofer ya está asignado a la gira.'; return;
+    }
+    await this.writeAndConfirm(() => firstValueFrom(d.tourTripulationId ? this.tours.updateTripulation(d)
+      : this.tours.addTripulationNew(d, String(this.id), this.confirmsCrew)), () => this.rows.some(({person}) =>
+        identity(person.tourTripulationIdentificationId) === identity(d.tourTripulationIdentificationId)
+        && (!d.tourTripulationId || person.tourTripulationId === d.tourTripulationId)
+        && person.tourTripulationNameId === d.tourTripulationNameId && (driverPhone(person.tourTripulationPhoneId)?.number || person.tourTripulationPhoneId || '') === d.tourTripulationPhoneId
+        && birthDay(person.fechaNacimiento) === birthDay(d.fechaNacimiento)), () => {
+          if (!d.tourTripulationId) this.task.record.addTripulation = this.confirmsCrew;
+          this.draft = undefined;
+        }, 'Chofer guardado en esta gira.');
+  }
+  async remove() {
+    const row = this.removing;
+    if (!row?.tourTripulationId || this.failed || this.loading) return;
+    await this.writeAndConfirm(() => firstValueFrom(this.tours.deleteTripulation(row.tourTripulationId,this.id)),
+      () => !this.rows.some(r => r.person.tourTripulationId === row.tourTripulationId), () => {
+        this.removing = undefined;
+        this.confirmsCrew = this.task.record.addTripulation = false;
+      }, 'Chofer retirado de la gira.');
   }
 }

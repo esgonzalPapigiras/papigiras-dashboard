@@ -1,105 +1,8 @@
-<div class="main-content">
-  <div class="container-fluid">
-    <div class="row">
-      <div class="col-lg-3 col-md-6 col-sm-6">
-        <div class="card card-stats">
-          <div class="card-header card-header-warning card-header-icon">
-            <div class="card-icon">
-              <i class="material-icons">groups</i>
-            </div>
-            <p class="card-category">Cantidad Alumnos</p>
-            <h3 class="card-title">{{ alumns }}</h3>
-          </div>
-        </div>
-      </div>
-      <div class="col-lg-3 col-md-6 col-sm-6">
-        <div class="card card-stats">
-          <div class="card-header card-header-success card-header-icon">
-            <div class="card-icon">
-              <i class="material-icons">list_alt</i>
-            </div>
-            <p class="card-category">Cantidad Programas</p>
-            <h3 class="card-title">{{ programs }}</h3>
-          </div>
-        </div>
-      </div>
-      <div class="col-lg-3 col-md-6 col-sm-6">
-        <div class="card card-stats">
-          <div class="card-header card-header-danger card-header-icon">
-            <div class="card-icon">
-              <i class="material-icons">transcribe</i>
-            </div>
-            <p class="card-category">Clientes</p>
-            <h3 class="card-title">{{ clients }}</h3>
-          </div>
-        </div>
-      </div>
-      <div class="col-lg-3 col-md-6 col-sm-6">
-        <div class="card card-stats">
-          <div class="card-header card-header-info card-header-icon">
-            <div class="card-icon">
-              <i class="material-icons">tour</i>
-            </div>
-            <p class="card-category">Cantidad Tours</p>
-            <h3 class="card-title">{{ tours }}</h3>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="row">
-      <div class="col-md-4">
-        <div class="card card-chart">
-          <div class="card-header card-header-success">
-            <div class="ct-chart" id="dailySalesChart"></div>
-          </div>
-          <div class="card-body">
-            <h4 class="card-title">Giras Vendidas</h4>
-            <p class="card-category">
-              <span [ngClass]="{
-                  'text-success': percentageDiff >= 0,
-                  'text-danger': percentageDiff < 0
-                }">
-                <i class="fa" [ngClass]="{
-                    'fa-long-arrow-up': percentageDiff >= 0,
-                    'fa-long-arrow-down': percentageDiff < 0
-                  }"></i>
-                {{ percentageDiff | number : "1.0-0" }}%
-              </span>
-              porcentaje de venta comparado año anterior.
-            </p>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <div class="card card-chart">
-          <div class="card-header card-header-warning">
-            <div class="ct-chart" id="websiteViewsChart"></div>
-          </div>
-          <div class="card-body">
-            <h4 class="card-title">Giras Completadas</h4>
-            <p class="card-category">Giras Completadas</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="container-fluid" style="width: 100%; padding: 20px">
-    <div class="row">
-      <div class="col-md-12" style="width: 100%; padding: 20px">
-        <div class="card">
-          <div class="card-header card-header-danger">
-            <h4 class="card-title">Mejores Coordinadores</h4>
-          </div>
-          <div class="card-body">
-            <div class="year-selector">
-              <label for="year">Selecciona el año para ver al mejor coordinador</label>
-              <mat-select [(ngModel)]="selectedYear" (selectionChange)="onYearChange()" name="year" id="year">
-                <mat-option *ngFor="let year of years" [value]="year">
-                  {{ year }}
-                </mat-option>
-              </mat-select>
-            </div>
-            <table mat-table [dataSource]="dataSource" matSort class="mat-elevation-z8">
+<div class="ops-page reports"><div class="page-head"><div><div class="eyebrow"><span class="line"></span> OPERACIONES</div><h1>Informes</h1><p>Totales de la agencia, actividad por gira y reporte de coordinadores.</p></div><button class="iconbtn" (click)="reload()" aria-label="Actualizar informes"><i class="mi" aria-hidden="true">refresh</i></button></div>
+<p class="notice" *ngIf="loading">Cargando informes…</p><p class="notice" *ngIf="partial">Hay datos por verificar. <button (click)="reload()">Reintentar</button></p>
+<div class="kpi-grid"><div class="kpi" *ngFor="let k of summary"><strong>{{k.value}}</strong><span>{{k.title}}</span></div></div>
+<section class="panel"><header class="section-head"><h2>Giras por año</h2><app-report-button [snapshot]="exportYears" label="Giras por año" [disabled]="loading || !series.length"></app-report-button></header><table class="ops-table"><thead><tr><th>Año</th><th>Vendidas</th><th>Finalizadas por fecha</th></tr></thead><tbody><tr *ngFor="let v of series"><td>{{v.year}}</td><td>{{v.sold ?? '—'}}</td><td>{{v.done ?? '—'}}</td></tr></tbody></table></section>
+<section class="panel"><header class="section-head"><h2>Actividad por gira</h2><app-report-button [snapshot]="exportActivity" label="Actividad por gira" [disabled]="rankingError || !dataSource.data.length"></app-report-button><label class="select-wrap"><select [(ngModel)]="selectedYear" (change)="onYearChange()" aria-label="Año del informe"><option *ngFor="let year of years" [ngValue]="year">{{year}}</option></select></label></header><p class="notice" *ngIf="rankingError">No se pudo cargar la actividad. <button (click)="onYearChange()">Reintentar</button></p><div class="pilo-table-scroll"><table mat-table [dataSource]="dataSource" matSort class="mat-elevation-z8">
               <!-- Position Column -->
               <ng-container matColumnDef="cantidadHitos">
                 <th mat-header-cell *matHeaderCellDef mat-sort-header sortActionDescription="Sort by cantidadHitos">
@@ -177,27 +80,8 @@
               <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
               <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
             </table>
-            <mat-paginator [pageSizeOptions]="[5, 10, 25, 100]" aria-label="Select page of users"></mat-paginator>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="container-fluid" style="width: 100%; padding: 20px;">
-    <div class="row">
-      <div class="col-md-12" style="width: 100%; padding: 0;">
-        <div class="card">
-          <div class="card-header card-header-danger">
-            <h4 class="card-title">Reporte Coordinadores</h4>
-          </div>
-          <div class="card-body">
-            <div class="mb-3">
-              <mat-form-field appearance="outline">
-                <mat-label>Filtrar</mat-label>
-                <input matInput (keyup)="applyCoordinatorFilter($event)" placeholder="Filtrar por cualquier campo" />
-              </mat-form-field>
-            </div>
-            <table mat-table [dataSource]="coordinatorReportSource" class="mat-elevation-z8" matSort #coordinatorReportSort="matSort">
+            <mat-paginator [pageSizeOptions]="[5, 10, 25, 100]" aria-label="Select page of users"></mat-paginator></div></section>
+<section class="panel"><header class="section-head"><h2>Reporte de coordinadores</h2><app-report-button [snapshot]="exportStaff" label="Reporte de coordinadores" [disabled]="loading || !coordinatorReportSource.filteredData.length"></app-report-button><label class="search"><i class="mi" aria-hidden="true">search</i><input (input)="applyCoordinatorFilter($event)" placeholder="Buscar en el reporte" aria-label="Buscar en el reporte"></label></header><div class="pilo-table-scroll"><table mat-table [dataSource]="coordinatorReportSource" class="mat-elevation-z8" matSort #coordinatorReportSort="matSort">
               <!-- RUT Column -->
               <ng-container matColumnDef="coordinatorRut">
                 <th mat-header-cell *matHeaderCellDef mat-sort-header>RUT</th>
@@ -239,10 +123,4 @@
               <tr mat-row *matRowDef="let row; columns: displayedColumnsCoordinatorReport;"></tr>
             </table>
             <mat-paginator #coordinatorReportPaginator [pageSize]="5" [pageSizeOptions]="[5, 10, 20]">
-            </mat-paginator>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
+            </mat-paginator></div></section></div>

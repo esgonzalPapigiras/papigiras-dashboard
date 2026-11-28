@@ -1,37 +1,31 @@
-<div class="map-shell">
-  <div class="map-status mat-elevation-z3">
-    <strong>Ubicación de coordinadores</strong>
-    <span *ngIf="lastRefresh">
-      Actualizado: {{ lastRefresh | date:'dd/MM/yyyy HH:mm:ss' }}
-    </span>
-    <span *ngIf="isRefreshing">Actualizando...</span>
-    <span class="error" *ngIf="loadError">{{ loadError }}</span>
-    <span *ngIf="!isRefreshing && !loadError && markers.length === 0">
-      Ningún coordinador activo ha compartido ubicación.
-    </span>
-  </div>
-
-  <google-map height="100vh" width="100%" [center]="center" [zoom]="zoom" [options]="options">
-    <map-marker
-      *ngFor="let m of markers"
-      #markerElem="mapMarker"
-      [position]="m.position"
-      [options]="m.options"
-      (mapClick)="openInfo(m, markerElem)">
-    </map-marker>
-
-    <map-info-window>
-      <div class="info-window">
-        <h3>{{ selectedCoord?.coordinatorName }}</h3>
-        <p><strong>Código gira:</strong> {{ selectedCoord?.uuidTour }}</p>
-        <p [class.stale]="isStale(selectedCoord)">
-          {{ getPositionStatus(selectedCoord) }}
-        </p>
-        <p>
-          Última actualización:
-          {{ selectedCoord?.createdAt | date:'dd/MM/yyyy HH:mm:ss':'America/Santiago' }}
-        </p>
-      </div>
-    </map-info-window>
-  </google-map>
-</div>
+<section *ngIf="summaryOnly" class="ops-page map-page map-summary">
+  <div class="page-head"><div><h1>Estado del GPS</h1><p>Temporada {{season || '…'}} · Hora de Chile</p></div>
+    <a class="subtle" href="/maps?estado=todas">Volver al mapa</a></div>
+  <p *ngIf="error" role="alert">{{error}}</p>
+  <p *ngIf="gpsError" role="alert">Hay giras cuya ubicación no se pudo consultar. Las cifras son parciales.</p>
+  <p *ngIf="busy || gpsBusy" role="status">Consultando ubicaciones…</p>
+  <section *ngIf="!busy && !error" class="panel">
+    <h2>Señales de la temporada</h2>
+    <p>Giras consultadas con éxito: {{verifiedTours}} de {{totalTours}}.</p>
+    <ng-container *ngIf="verifiedTours">
+      <p>Coordinadores con ubicación registrada: {{summaryPeople}}.</p>
+      <p>Coordinadores con GPS activo en los últimos 2 minutos: {{summaryRecent}}.</p>
+      <p>Última señal GPS registrada: {{lastSignal || 'Sin señal registrada'}}.</p>
+    </ng-container>
+    <p *ngIf="last">Última consulta al servidor: {{last}}.</p>
+  </section>
+</section>
+<div *ngIf="!summaryOnly" class="ops-page map-page"><div class="page-head"><div><div class="eyebrow"><span class="line"></span> SEGUIMIENTO</div><h1>Mapa en vivo</h1><p>Ubicación de coordinadores e historial de hitos por gira.</p></div><a class="subtle" routerLink="/maps" target="_blank" rel="noopener" [queryParams]="windowFilters">Abrir otra pestaña <i class="mi" aria-hidden="true">open_in_new</i></a></div>
+<section class="map-tools" aria-label="Filtros del mapa"><label class="map-main-search">Buscar en el mapa<input type="search" placeholder="Coordinador, hito, colegio o código" [(ngModel)]="search" (input)="applySearch()"></label>
+<label>Temporada<select [(ngModel)]="season" (change)="changeSeason()"><option *ngFor="let s of seasons">{{s}}</option></select></label>
+<label>Estado de la gira<select [(ngModel)]="phase" (change)="changeSeason()"><option value="activas">En curso</option><option value="todas">Toda la temporada</option></select></label>
+<details name="map-picker"><summary>Buscar giras <b>{{selection.length||'Todas'}}</b></summary><div class="options"><input class="map-search" type="search" aria-label="Buscar por colegio, código o destino" placeholder="Colegio, código o destino" [(ngModel)]="tripQuery"><label *ngFor="let t of matchingTrips"><input type="checkbox" [checked]="selection.includes(t.id)" (change)="toggleTrip(t.id)"><span>{{t.school}} · {{t.course}}<small>{{t.code}} · {{t.destination}}</small></span></label><span *ngIf="!matchingTrips.length">Sin coincidencias</span></div></details>
+<details name="map-picker"><summary>Coordinadores <b>{{authors.length||'Todos'}}</b></summary><div class="options"><input type="search" class="map-search" aria-label="Buscar coordinador" placeholder="Nombre del coordinador" [(ngModel)]="personQuery"><label *ngFor="let p of matchingPeople"><input type="checkbox" [checked]="authors.includes(p.id)" (change)="togglePerson(p.id)">{{p.name}}</label><span *ngIf="!matchingPeople.length">Sin coincidencias</span></div></details>
+<label>Desde<input type="date" [(ngModel)]="from" (change)="changeDates()"></label><label>Hasta<input type="date" [(ngModel)]="until" (change)="changeDates()"></label><button class="subtle" (click)="clearFilters()">Limpiar filtros</button></section>
+<p class="notice" *ngIf="invalidRange" role="alert">La fecha final debe ser igual o posterior a la inicial.</p><p *ngIf="error||hitoErrors||gpsError||teamErrors" class="notice" role="status">{{error}} <span *ngIf="hitoErrors">Hitos sin actualizar en {{hitoErrors}} {{hitoErrors===1?'gira':'giras'}}.</span> <span *ngIf="gpsError">No se pudo actualizar el GPS de todas las giras.</span> <span *ngIf="teamErrors">Equipo de gira pendiente de actualizar.</span> <button (click)="error?load():startFeed(false)">Reintentar</button></p>
+<div class="map-layout"><section class="map-card"><div class="map-canvas" #canvas aria-label="Mapa de coordinadores e hitos"></div><button class="map-fit" (click)="fit()" aria-label="Encuadrar puntos" title="Encuadrar puntos"><i class="mi" aria-hidden="true">center_focus_strong</i></button>
+<div *ngIf="chosen" class="map-pop"><button class="pop-close" (click)="chosen=null" aria-label="Cerrar detalle">×</button><small>{{chosen.trip.school}} · {{chosen.trip.course}}</small><span class="map-person"><img *ngIf="chosen.kind==='gps' && thumbnails.photo(chosen.author) as photo" [src]="photo" (error)="thumbnails.unreadable(chosen.author,photo)" alt=""><b>{{chosen.name}}</b></span><span>{{chosen.trip.destination}} · {{chosen.trip.code}}</span><span>{{chosen.description}}</span><small>{{time(chosen)}}</small></div>
+<div class="map-off" *ngIf="tilesFailed">Cartografía temporalmente no disponible</div></section>
+<aside class="panel map-list"><div class="eyebrow">EN EL MAPA</div><h2>Actividad</h2><p><b *ngIf="live" class="dot"></b> {{live}} con GPS activo en los últimos 2 min </p><p class="feed-status"><ng-container *ngIf="lastSignal">Última señal GPS · {{lastSignal}}<br></ng-container>Última consulta GPS · {{last || 'Pendiente'}}<br>Última lectura de hitos · {{lastHitos || 'Pendiente'}}</p><a class="feed-status" href="/maps?estado=todas&amp;resumen=1">Estado del GPS de la temporada</a><div class="map-toggles"><label><input type="checkbox" [(ngModel)]="showPeople" (change)="applySearch()"> Coordinadores</label><label><input type="checkbox" [(ngModel)]="showMarks" (change)="applySearch()"> Hitos<span *ngIf="showMarks"> ({{hitoCount}})</span></label></div>
+<p *ngIf="showMarks && missingLocations">{{missingLocations}} {{missingLocations===1?'hito sin coordenadas':'hitos sin coordenadas'}}.</p><p *ngIf="showMarks && !hitoCount && !missingLocations && !hitoErrors && !busy && !hitoBusy">Sin hitos para estos filtros.</p><div class="point-list"><button *ngFor="let p of points.slice(0,limitList)" (click)="focus(p)"><img *ngIf="p.kind==='gps' && thumbnails.photo(p.author) as photo; else pointSymbol" class="point-photo" [src]="photo" (error)="thumbnails.unreadable(p.author,photo)" alt=""><ng-template #pointSymbol><span class="point-symbol mi" [style.color]="pointColor(p)">{{p.kind==='hito'?'flag':'person_pin_circle'}}</span></ng-template><span><b>{{p.name}}</b><small>{{p.trip.school}} · {{p.trip.course}}</small><small>{{p.kind==='gps'?p.description+' · ':''}}{{time(p)}}</small></span></button><button *ngIf="points.length>limitList" (click)="limitList=limitList+24">Mostrar más</button><div class="empty" *ngIf="!points.length">{{busy||gpsBusy?'Consultando ubicaciones…':'Sin puntos con estos filtros.'}}</div></div></aside></div>
+<section class="legend"><app-report-button [snapshot]="exportPoints" label="los puntos del mapa" [disabled]="!points.length"></app-report-button><label>Color por <select [(ngModel)]="colorMode" (change)="render()"><option value="gira">Gira</option><option value="coordinador">Coordinador</option></select></label><span *ngFor="let item of legend"><b [style.background]="color(item.id)"></b>{{item.name}}</span><span *ngIf="colorMode==='coordinador'"><b [style.background]="color(0)"></b>Sin autor registrado</span></section></div>

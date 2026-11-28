@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { TripulationsDTO } from 'app/models/driver';
@@ -8,7 +9,7 @@ import { Observable } from 'rxjs';
 })
 export class DriverService {
 
-  url = 'https://stingray-app-9tqd9-djh6d.ondigitalocean.app';
+  url = environment.apiUrl;
   //url = 'http://localhost:8084';
   constructor(private http: HttpClient) { }
 
@@ -23,7 +24,7 @@ export class DriverService {
   
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
   
     return this.http.post(this.url.concat('/api/coordinator/web/create'), JSON.stringify(coordinator), { headers });

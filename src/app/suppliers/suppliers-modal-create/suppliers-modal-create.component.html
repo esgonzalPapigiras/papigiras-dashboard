@@ -1,10 +1,5 @@
-<div class="modal-header">
-    <h5 class="modal-title">Ingresar Datos</h5>
-    <button type="button" class="close" aria-label="Close" (click)="onCancel()">
-        <span aria-hidden="true">&times;</span>
-    </button>
-</div>
-<div class="modal-body">
+<header class="task-modal-head"><h2 mat-dialog-title>Nuevo proveedor</h2><button class="iconbtn" type="button" mat-dialog-close aria-label="Cerrar ventana"><i class="mi" aria-hidden="true">close</i></button></header>
+<div class="modal-body agency-form">
     <form #suppliersForm="ngForm">
         <div class="form-row">
             <div class="form-group col-md-6">
@@ -23,7 +18,7 @@
                     required />
             </div>
             <div class="form-group col-md-6">
-                <label for="telefono">Telefono</label>
+                <label for="telefono">Teléfono</label>
                 <input type="text" class="form-control" id="telefono" [(ngModel)]="newSuppliers.telefono" name="telefono"
                     required />
             </div>
@@ -37,5 +32,5 @@
 </div>
 <div class="modal-footer">
     <button type="button" class="btn btn-secondary" (click)="onCancel()">Cancelar</button>
-    <button type="button" class="btn btn-primary" [disabled]="!suppliersForm.valid" (click)="onSave()">Guardar</button>
+    <button data-edicion type="button" class="btn btn-primary" [disabled]="!suppliersForm.valid" (click)="onSave()">Crear</button>
 </div>

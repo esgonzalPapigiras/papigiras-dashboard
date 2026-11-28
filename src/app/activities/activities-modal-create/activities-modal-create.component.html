@@ -1,30 +1,25 @@
-<div class="modal-header">
-    <h5 class="modal-title">Ingresar Datos</h5>
-    <button type="button" class="close" aria-label="Close" (click)="onCancel()">
-        <span aria-hidden="true">&times;</span>
-    </button>
-</div>
-<div class="modal-body">
+<header class="task-modal-head"><h2 mat-dialog-title>Nueva actividad</h2><button class="iconbtn" type="button" mat-dialog-close aria-label="Cerrar ventana"><i class="mi" aria-hidden="true">close</i></button></header>
+<div class="modal-body agency-form">
     <form #activitiesForm="ngForm">
         <div class="form-row">
             <div class="form-group col-md-6">
-                <label for="actividad">Nombre Actividad</label>
+                <label for="actividad">Nombre de la actividad</label>
                 <input type="text" class="form-control" id="actividad" [(ngModel)]="newActivities.actividad" name="actividad"
                     required />
             </div>
             <div class="form-group col-md-6">
-                <label for="descripcion">Descripcion Actividad</label>
+                <label for="descripcion">Descripción</label>
                 <input type="text" class="form-control" id="descripcion" [(ngModel)]="newActivities.descripcion" name="descripcion"
                     required />
             </div>
             <!--
             <div class="form-group col-md-6">
-                <label for="incluye">Que incluye</label>
+                <label for="incluye">Qué incluye</label>
                 <input type="text" class="form-control" id="incluye" [(ngModel)]="newActivities.incluye" name="incluye"
                     required />
             </div>
             <div class="form-group col-md-6">
-                <label for="coordinatorOficina">Proveedor</label>
+                <label for="suppliers">Proveedor</label>
                 <select class="form-control" id="suppliers" [(ngModel)]="newActivities.suppliers" name="suppliers" required>
                     <option *ngFor="let supplier of suppliers" [ngValue]="supplier">{{ supplier.nameSuppliers }}</option>
                 </select>
@@ -34,5 +29,5 @@
 </div>
 <div class="modal-footer">
     <button type="button" class="btn btn-secondary" (click)="onCancel()">Cancelar</button>
-    <button type="button" class="btn btn-primary" [disabled]="!activitiesForm.valid" (click)="onSave()">Guardar</button>
+    <button data-edicion type="button" class="btn btn-primary" [disabled]="!activitiesForm.valid" (click)="onSave()">Crear</button>
 </div>

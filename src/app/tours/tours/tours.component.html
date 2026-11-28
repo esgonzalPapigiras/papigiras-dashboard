@@ -1,169 +1,87 @@
-<div class="main-content" style="width: 100%; padding: 20px;">
-  <div class="container-fluid" style="width: 100%; padding: 20px;">
-    <div class="row">
-      <div class="col-md-12" style="width: 100%; padding: 20px;">
-        <div class="button-container" style="display: flex; gap: 15px; justify-content: start; margin-bottom: 10px;">
-          <button mat-raised-button color="primary" (click)="addTour()">
-            Agregar Gira
-          </button>
-          <button mat-raised-button color="primary" type="button" (click)="fileInput.value=''; fileInput.click()">
-            Carga Masiva de Giras
-          </button>
-          <input #fileInput type="file" accept=".xlsx,.xls" style="display:none"
-            (change)="onFileSelectedMassiveTour($event)" />
-          <button mat-raised-button color="warning" (click)="downloadTemplateTour()">
-            Descargar plantilla Gira
-          </button>
-          <button mat-raised-button color="warning" (click)="downloadGiras()">
-            Descargar Giras
-          </button>
-        </div>
-        <div class="card">
-          <div class="card-header card-header-danger">
-            <h4 class="card-title">Mantenedor Giras</h4>
-          </div>
-          <div class="card-body">
-            <!--
-            <mat-form-field appearance="standard">
-              <mat-label>Filtro</mat-label>
-              <input matInput (keyup)="applyFilter($event)" placeholder="Busqueda ...." #input>
-            </mat-form-field>
-            -->
+<div class="ops-page tour-workspace">
+  <p *ngIf="loading" class="notice" role="status">Cargando giras…</p>
+  <p *ngIf="failed" class="notice" role="alert">No se pudieron actualizar las giras. <button (click)="reload()">Reintentar</button></p>
 
-            <div class="table-filters">
-              <!-- Identificador Gira -->
-              <mat-form-field appearance="standard">
-                <mat-label>Identificador Gira</mat-label>
-                <input matInput placeholder="ID" (keyup)="applyColumnFilter('tourSalesUuid', $event.target.value)">
-              </mat-form-field>
-              <!-- Salida (FROM) -->
-              <mat-form-field appearance="standard">
-                <mat-label>Salida desde</mat-label>
-                <input matInput placeholder="01-03-2025"
-                  (keyup)="applyColumnFilter('tourSalesInit', $event.target.value)">
-              </mat-form-field>
-              <!-- Regreso (TO) -->
-              <mat-form-field appearance="standard">
-                <mat-label>Regreso hasta</mat-label>
-                <input matInput placeholder="10-03-2025"
-                  (keyup)="applyColumnFilter('tourSalesFinal', $event.target.value)">
-              </mat-form-field>
-              <!-- Colegio -->
-              <mat-form-field appearance="standard">
-                <mat-label>Colegio</mat-label>
-                <input matInput placeholder="Nombre colegio"
-                  (keyup)="applyColumnFilter('collegeName', $event.target.value)">
-              </mat-form-field>
-              <!-- Curso -->
-              <mat-form-field appearance="standard">
-                <mat-label>Curso</mat-label>
-                <input matInput placeholder="4° Medio A" (keyup)="applyColumnFilter('addCourse', $event.target.value)">
-              </mat-form-field>
-              <!-- Comuna -->
-              <mat-form-field appearance="standard">
-                <mat-label>Comuna</mat-label>
-                <input matInput placeholder="Santiago" (keyup)="applyColumnFilter('communesName', $event.target.value)">
-              </mat-form-field>
-            </div>
-            <table mat-table [dataSource]="dataSource" matSort (matSortChange)="announceSortChange($event)"
-              class="mat-elevation-z8">
-              <!-- ===================== HEADER ROW ===================== -->
-              <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-              <!-- ===================== DATA ROWS ===================== -->
-              <!-- Tour ID  -->
-              <ng-container matColumnDef="tourSalesUuid">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Identificador Gira</th>
-                <td mat-cell *matCellDef="let element"> {{element.tourSalesUuid}} </td>
-              </ng-container>
-              <!-- Salida  -->
-              <ng-container matColumnDef="tourSalesInit">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Salida</th>
-                <td mat-cell *matCellDef="let element"> {{element.tourSalesInit}} </td>
-              </ng-container>
-              <!-- Regreso   -->
-              <ng-container matColumnDef="tourSalesFinal">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Regreso</th>
-                <td mat-cell *matCellDef="let element"> {{element.tourSalesFinal}} </td>
-              </ng-container>
-              <!-- Colegio  -->
-              <ng-container matColumnDef="collegeName">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Colegio</th>
-                <td mat-cell *matCellDef="let element"> {{element.collegeName}} </td>
-              </ng-container>
-              <!-- Curso -->
-              <ng-container matColumnDef="addCourse">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Curso</th>
-                <td mat-cell *matCellDef="let element"> {{element.addCourse}} </td>
-              </ng-container>
-              <!-- Comuna -->
-              <ng-container matColumnDef="communesName">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Comuna</th>
-                <td mat-cell *matCellDef="let element"> {{element.detalle?.communesName || element.communeName || '—' }}
-                </td>
-              </ng-container>
-              <!-- Acciones -->
-              <ng-container matColumnDef="acciones">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header> Acciones </th>
-                <td mat-cell *matCellDef="let row" class="action-buttons">
-                  <button mat-icon-button [color]="row.addAlumnListDocComputed ? 'accent' : 'primary'"
-                    [disabled]="isUploading"
-                    (click)="row.addAlumnListDocComputed ? openAlumnosModal(row) : fileInput.click()"
-                    [matTooltip]="row.addAlumnListDocComputed ? 'Ver alumnos cargados' : 'Cargar Planilla Alumnos y Acompañantes'">
-                    <ng-container *ngIf="row.addAlumnListDocComputed; else addIcon">
-                      <span class="alumnos-count">{{ row.alumnosCount ?? 0 }}</span>
-                    </ng-container>
-                    <ng-template #addIcon>
-                      <mat-icon>person_add</mat-icon>
-                    </ng-template>
-                  </button>
-                  <input #fileInput type="file" accept=".xlsx,.xls" style="display:none"
-                    (change)="onFileSelected($event, row)" />
-                  <button mat-icon-button [ngClass]="row.tourSalesBusSelected ? 'green-button' : 'grey-button'"
-                    (click)="openViewDialogBus(row)" matTooltip="Agregar autobús">
-                    <mat-icon>directions_bus</mat-icon>
-                  </button>
-                  <button mat-icon-button color="primary"
-                    [ngClass]="getTripulationColor(row)"
-                    (click)="openViewDialogTripulation(row)"
-                    [matTooltip]="row.addTripulation ? 'Tripulación finalizada' : 'Gestionar choferes'">
-                    <mat-icon>people</mat-icon>
-                  </button>
-                  <button mat-icon-button [ngClass]="getCoordinatorColor(row)" (click)="openViewDialogCoordinator(row)"
-                    matTooltip="Agregar coordinador">
-                    <mat-icon>nordic_walking</mat-icon>
-                  </button>
-                  <!--
-                  <button mat-icon-button color="primary" [ngClass]="row.addProgramDoc ? 'green-button' : 'grey-button'"
-                    (click)="openViewDialogProgram(row)" matTooltip="Otros Documentos">
-                    <mat-icon>fact_check</mat-icon>
-                  </button>
-                  <input #fileInputProgram type="file" (change)="onFileSelectedProgram($event,row)" accept="*"
-                    style="display:none" />
-                  -->
-                  <button mat-icon-button [ngClass]="row.addHotel ? 'green-button' : 'grey-button'"
-                    (click)="editHotelName(row)" [matTooltip]="row.hotelName || 'Agregar hotel'">
-                    <mat-icon>hotel</mat-icon>
-                  </button>
-                  <button mat-icon-button [ngClass]="row.addProgramDoc ? 'green-button' : 'grey-button'"
-                    (click)="openViewDialogDownloadDocuments(row)" matTooltip="Ver Documentos">
-                    <mat-icon>upload_file</mat-icon>
-                  </button>
-                  <button mat-icon-button color="primary" (click)="openViewDownloadDocuments(row)"
-                    matTooltip="Descargar Manifiesto">
-                    <mat-icon>checklist_rtl</mat-icon>
-                  </button>
-                  <button mat-icon-button color="primary" (click)="applyDelete(row)" matTooltip="Eliminar">
-                    <mat-icon>delete</mat-icon>
-                  </button>
-                </td>
-              </ng-container>
-              <!--<tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>-->
-              <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
-            </table>
-            <mat-paginator #paginator [pageSizeOptions]="[5,10,25]" [pageSize]="10"></mat-paginator>
+  <ng-container *ngIf="!loading && !missingTrip && !selected">
+    <header class="page-head">
+      <div><h1>Giras</h1><p>Consulta las salidas, prepara cada viaje y revisa la programación.</p></div>
+      <div class="tour-tools"><app-sheet-tools module="tours" title="Giras" createLabel="Crear gira" (saved)="reload()"></app-sheet-tools><button *ngIf="readOnly" class="pilo-secondary" (click)="exportList()">Descargar listado completo</button></div>
+    </header>
+    <div class="tour-view-switch" role="group" aria-label="Vista de giras">
+      <button *ngFor="let v of views" type="button" [attr.aria-pressed]="plan.view === v.id" (click)="setPlan({view:v.id})">
+        <i class="mi" aria-hidden="true">{{v.icon}}</i>{{v.label}}
+      </button>
+    </div>
+    <section class="panel travel-list" aria-label="Giras de la agencia">
+      <div class="travel-utilities">
+        <label class="search trip-search"><i class="mi" aria-hidden="true">search</i><input aria-label="Buscar giras" type="search" placeholder="Buscar por colegio, curso, destino o código" [(ngModel)]="filters.query" (input)="filter()"></label>
+        <label class="select-wrap"><i class="mi" aria-hidden="true">calendar_today</i><select aria-label="Temporada de las giras" [(ngModel)]="filters.season" (change)="filter()"><option value="">Todas las temporadas</option><option *ngFor="let s of seasons" [value]="s">Temporada {{s}}</option></select></label>
+        <app-report-button [snapshot]="exportRows" [label]="plan.view === 'lista' ? 'las giras filtradas' : 'las giras del período'" [disabled]="loading || failed || !reportRows.length"></app-report-button>
+        <button class="pilo-secondary" (click)="advanced=!advanced" [attr.aria-expanded]="advanced" aria-controls="tour-filters"><i class="mi" aria-hidden="true">tune</i>Filtros<span *ngIf="extraCount">({{extraCount}})</span></button>
+      </div>
+      <div class="advanced-filters" id="tour-filters" [hidden]="!advanced">
+        <label>Salida desde<input type="date" [(ngModel)]="filters.from" (change)="filter()" [attr.max]="filters.until || null"></label>
+        <label>Regreso hasta<input type="date" [(ngModel)]="filters.until" (change)="filter()" [attr.min]="filters.from || null"></label>
+        <label>Ordenar por<select [(ngModel)]="filters.sort" (change)="filter()"><option *ngFor="let s of sortOptions" [value]="s[0]">{{s[1]}}</option></select></label>
+        <button class="pilo-secondary" (click)="filters.reverse=!filters.reverse;filter()" [attr.aria-pressed]="filters.reverse">Invertir orden</button>
+      </div>
+      <div class="listing-head"><div class="pills" role="group" aria-label="Estado de la gira"><button *ngFor="let p of phases" [class.on]="filters.phase===p" [attr.aria-pressed]="filters.phase===p" (click)="filters.phase=p;filter()">{{p || 'Todas'}}</button></div><span *ngIf="plan.view === 'lista'" aria-live="polite">{{rows.length}} {{rows.length===1?'gira':'giras'}}</span></div>
+      <p *ngIf="invalidRange" class="notice" role="alert">El regreso debe ser igual o posterior a la salida.</p>
+      <div class="readiness-controls" *ngIf="plan.view === 'lista' || advanced">
+        <label>Estado de carga<select [(ngModel)]="filters.load" (change)="filter()"><option value="">Cualquier estado</option><option value="pending">Con pendientes</option><option value="done">Carga completa</option><option value="unknown">Por verificar</option></select></label>
+        <label>Falta por cargar<select [(ngModel)]="filters.needs" (change)="filter()"><option value="">Cualquier requisito</option><option *ngFor="let task of tasks" [value]="task.key">{{task.name}}</option></select></label>
+        <div class="status-legend" *ngIf="plan.view === 'lista'" aria-label="Leyenda de requisitos"><span><b class="legend-dot"></b>Pendiente</span><span><b class="legend-dot ok"></b>Cargado</span><span><b class="legend-dot verify">?</b>Por verificar</span></div>
+      </div>
+      <app-tour-planning *ngIf="plan.view !== 'lista' && !failed && !invalidRange && rows.length" [plan]="plan" [rows]="rows" (planChange)="setPlan($event)"></app-tour-planning>
+      <div class="trip-list" *ngIf="plan.view === 'lista'">
+        <div class="trip-entry" *ngFor="let t of rows.slice(page*pageSize, (page+1)*pageSize)">
+          <a class="trip-name" [routerLink]="['/tours']" [queryParams]="{gira:t.id}" [attr.aria-label]="'Abrir ficha de '+t.school+' · '+t.course+' · '+t.season"><strong>{{t.school}}</strong><small>{{t.course}}<ng-container *ngIf="t.course && t.destination"> · </ng-container>{{t.destination || t.code}}</small><span class="trip-team-line" [class.unassigned]="!t.teamNames?.length"><i class="mi" aria-hidden="true">badge</i><span>{{teamLabel(t)}}</span></span></a>
+          <span class="trip-dates">{{dateLabel(t.start)}} – {{dateLabel(t.end)}}<small>{{t.season}} · {{t.phase==='Próximas'?'Próxima':t.phase==='Finalizadas'?'Finalizada':t.phase}}</small></span>
+          <div class="indicator-set" role="group" [attr.aria-label]="'Pasajeros y requisitos de '+t.school">
+            <span class="passenger-count" [class.unconfirmed]="t.passengers == null">
+              <strong>{{t.passengers ?? 'Pasajeros'}}</strong>
+              <small>{{t.passengers == null ? 'Por verificar' : (t.passengers === 1 ? 'pasajero' : 'pasajeros')}}</small>
+            </span>
+            <a *ngFor="let task of tasks" class="req-icon" [class.ready]="status(t,task.key)==='Completo'" [class.verify]="t.unknown.includes(task.key)"
+              routerLink="/tours" [queryParams]="{gira:t.id,accion:task.key}" [matTooltip]="task.name+' · '+status(t,task.key)"
+              [attr.aria-label]="task.name+' de '+t.school+' · '+status(t,task.key)"><i class="mi" aria-hidden="true">{{task.icon}}</i><span aria-hidden="true">{{status(t,task.key)==='Completo'?'✓':t.unknown.includes(task.key)?(task.key==='Chofer' && !t.driverReadFailed?'…':'?'):'–'}}</span></a>
           </div>
+          <a class="trip-read" routerLink="/tours" [queryParams]="{gira:t.id}" [attr.aria-label]="'Ver ficha de '+t.school"><span>{{t.pending.length?t.pending.length+(t.pending.length===1?' pendiente':' pendientes'):t.unknown.length===1?status(t,t.unknown[0]):t.unknown.length?'Por verificar':'Completa'}}</span><i class="mi" aria-hidden="true">chevron_right</i></a>
         </div>
       </div>
+      <div class="empty" *ngIf="!rows.length && !failed && !invalidRange">No hay giras con estos filtros. <button class="subtle" (click)="clear()">Limpiar filtros</button></div>
+      <footer class="panel-foot" *ngIf="plan.view === 'lista' && rows.length"><small>Página {{page+1}} de {{pageCount}}</small><div class="pager"><button (click)="turn(page-1)" [disabled]="page===0" aria-label="Página anterior">‹</button><button (click)="turn(page+1)" [disabled]="(page+1)*pageSize>=rows.length" aria-label="Página siguiente">›</button></div></footer>
+    </section>
+  </ng-container>
+
+  <section *ngIf="missingTrip && !loading" class="panel empty"><h2>Gira no disponible</h2><a class="text-action" routerLink="/tours">Volver a las giras</a></section>
+
+  <ng-container *ngIf="selected as t">
+    <a class="crumb-back" routerLink="/tours" queryParamsHandling="merge" [queryParams]="{gira:null,accion:null}"><i class="mi" aria-hidden="true">arrow_back</i> {{plan.view === 'cronograma' ? 'Volver al cronograma' : plan.view === 'calendario' ? 'Volver al calendario' : 'Todas las giras'}}</a>
+    <header class="page-head trip-identity"><div><h1>{{t.school}}</h1><p>{{t.destination}}<span *ngIf="t.destination && t.course"> · </span>{{t.course}}<span *ngIf="t.season"> · {{t.season}}</span></p></div>
+      <button class="pilo-secondary" (click)="reload()" aria-label="Actualizar ficha"><i class="mi" aria-hidden="true">refresh</i> Actualizar</button></header>
+    <section class="trip-overview" aria-label="Datos de la gira">
+      <div><small>Fechas del viaje</small><strong>{{dateLabel(t.start)}} – {{dateLabel(t.end)}}</strong></div>
+      <div><small>Pasajeros</small><strong>{{t.passengers ?? 'Por verificar'}}</strong></div>
+      <div><small>Comuna</small><strong>{{t.commune || 'Sin registrar'}}</strong></div>
+      <div><small>Código de gira</small><strong class="trip-code">{{t.code || 'Sin registrar'}}</strong></div>
+    </section>
+    <div class="trip-work-grid">
+      <section class="panel prep-panel"><header><div><h2>Preparación de la gira</h2><p aria-live="polite">{{6-t.pending.length-t.unknown.length}} de 6 requisitos completos</p></div>
+        <progress [value]="6-t.pending.length-t.unknown.length" max="6" aria-label="Requisitos completos"></progress></header>
+        <p class="notice" *ngIf="rosterPrompt" role="status">{{readOnly ? 'Esta gira todavía no tiene nómina de pasajeros.' : 'Selecciona «Nómina de pasajeros» para cargar la planilla de esta gira.'}}</p>
+        <div class="task-list"><button *ngFor="let task of orderedTasks" class="trip-task" (click)="manage(task.key)">
+          <span class="task-icon" [class.task-done]="status(t,task.key)==='Completo'" [class.task-unknown]="t.unknown.includes(task.key)"><i class="mi" aria-hidden="true">{{task.icon}}</i></span><span class="task-label">{{task.name}}<small *ngIf="task.key==='Coordinador'">{{teamLabel(t,false)}}</small><small *ngIf="task.key==='Chofer' && t.driverReadFailed">Reintentar consulta de choferes</small></span>
+          <span class="task-status" [class.complete]="status(t,task.key)==='Completo'" [class.pending]="status(t,task.key)==='Pendiente'">{{status(t,task.key)}}</span><i class="mi arrow" aria-hidden="true">chevron_right</i>
+        </button></div>
+      </section>
+      <aside class="panel trip-shortcuts"><h2>Durante la gira</h2>
+        <a routerLink="/maps" [queryParams]="{gira:t.id,temporada:t.season}"><i class="mi" aria-hidden="true">map</i><span><b>Mapa de la gira</b><small>Coordinadores e hitos</small></span><i class="mi arrow" aria-hidden="true">chevron_right</i></a>
+        <a routerLink="/archivos" [queryParams]="{gira:t.id}"><i class="mi" aria-hidden="true">folder_open</i><span><b>Vouchers y archivos</b><small>Documentos y fotos del equipo</small></span><i class="mi arrow" aria-hidden="true">chevron_right</i></a>
+        <button (click)="manage('Hotel')"><i class="mi" aria-hidden="true">hotel</i><span><b>Alojamiento</b><small>{{t.record.hotelName || (readOnly ? 'Sin alojamiento registrado' : 'Registrar hotel')}}</small></span><i class="mi arrow" aria-hidden="true">chevron_right</i></button>
+        <button (click)="manifest(t)"><i class="mi" aria-hidden="true">file_download</i><span><b>Descargar manifiesto</b><small>Archivo PDF</small></span><i class="mi arrow" aria-hidden="true">chevron_right</i></button>
+      </aside>
     </div>
-  </div>
+    <details class="manage-trip" data-edicion><summary>Administrar esta gira</summary><button class="pilo-secondary" (click)="editRoster(t)">Planilla de pasajeros de esta gira</button><app-sheet-tools module="tours" title="Giras" [recordId]="t.id" (saved)="reload()"></app-sheet-tools></details>
+  </ng-container>
 </div>

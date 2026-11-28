@@ -4,10 +4,9 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import Swal from 'sweetalert2';
 import { Program } from 'app/models/program';
 import { ComunnesService } from 'app/services/comunnes.service';
-import { BranchService } from 'app/services/branch.service';
 import { ProgramsService } from 'app/services/programs.service';
 import { ToursServicesService } from 'app/services/tours-services.service';
-import { map } from 'rxjs/operators';
+import { clean } from '../../operations/season';
 
 @Component({
   selector: 'app-new-tour-modal',
@@ -17,6 +16,9 @@ import { map } from 'rxjs/operators';
 export class NewTourModalComponent implements OnInit {
 
   form!: FormGroup;
+  catalogFailed = {comuna:false,colegio:false,programa:false};
+  saving = false;
+  formMessage = '';
 
   years: number[] = [];
   // ¡ojo! usar variables distintas por select
@@ -42,7 +44,7 @@ export class NewTourModalComponent implements OnInit {
     private fb: FormBuilder,
     @Inject(MAT_DIALOG_DATA) public data: any,
     private comunnesService: ComunnesService,
-    private branchService: BranchService,
+
     private programService: ProgramsService,
     private tourService: ToursServicesService
   ) { }
@@ -61,7 +63,6 @@ export class NewTourModalComponent implements OnInit {
       temporada: [curr, Validators.required]
     }, { validators: [this.dateRangeValidator] });
 
-    Swal.fire({ title: 'Cargando...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
     this.obtenerComunas();
     this.obtenerColegios();
     this.obtenerPrograma();
@@ -86,50 +87,56 @@ export class NewTourModalComponent implements OnInit {
   }
 
   // ---------- Búsquedas en selects ----------
+  showCommune = (row: any): string => row ? row.communesName || '' : '';
   onSearchChange() {
-    const term = this.searchTerm.trim().toLowerCase();
+    const term = clean(this.searchTerm.trim());
     this.filteredList = term
-      ? this.comunnes.filter(c => (c.communesName || '').toLowerCase().includes(term))
+      ? this.comunnes.filter(c => clean(this.showCommune(c)).includes(term))
       : [...this.comunnes];
   }
 
+  showSchool = (row: any): string => row ? row.name || '' : '';
   onSearchChangeCollege() {
-    const term = this.searchTermCollege.trim().toLowerCase();
+    const term = clean(this.searchTermCollege.trim());
     this.filteredListCollege = term
-      ? this.colleges.filter(c => (c.name || '').toLowerCase().includes(term))
+      ? this.colleges.filter(c => clean(this.showSchool(c)).includes(term))
       : [...this.colleges];
   }
 
+  showProgram = (row: any): string => row ? row.longName || row.toursName || '' : '';
   onSearchChangeProgram() {
-    const term = this.searchTermProgram.trim().toLowerCase();
+    const term = clean(this.searchTermProgram.trim());
     this.filteredListProgram = term
-      ? this.programs.filter(p => (p.toursName || '').toLowerCase().includes(term))
+      ? this.programs.filter(p => clean(this.showProgram(p)+' '+p.toursName).includes(term))
       : [...this.programs];
   }
 
   // ---------- Carga de datos ----------
   obtenerComunas() {
+    this.catalogFailed.comuna = false;
     this.comunnesService.ObtenerCommunes().subscribe(respon => {
       this.comunnes = respon || [];
       this.filteredList = [...this.comunnes];
-      Swal.close();
-    }, _ => Swal.close());
+
+    }, () => { this.catalogFailed.comuna = true; });
   }
 
   obtenerColegios() {
+    this.catalogFailed.colegio = false;
     this.tourService.listCollege().subscribe(respon => {
       this.colleges = respon || [];
       this.filteredListCollege = [...this.colleges];
-      Swal.close();
-    }, _ => Swal.close());
+
+    }, () => { this.catalogFailed.colegio = true; });
   }
 
   obtenerPrograma() {
+    this.catalogFailed.programa = false;
     this.programService.obtenerProgram().subscribe(respon => {
       this.programs = respon || [];
       this.filteredListProgram = [...this.programs];
-      Swal.close();
-    }, _ => Swal.close());
+
+    }, () => { this.catalogFailed.programa = true; });
   }
 
   // ---------- Handlers: guardan el ID en el form ----------
@@ -147,7 +154,7 @@ export class NewTourModalComponent implements OnInit {
 
   onSelectProgram(obj: any) {
     this.selectPrograma = obj;
-    const id = this.pickId(obj, ['tours_id']);
+    const id = this.pickId(obj, ['tours_id','tour_id']);
     this.form.patchValue({ programId: id });
   }
 
@@ -164,21 +171,16 @@ export class NewTourModalComponent implements OnInit {
 
   onSave() {
 
-    const missing = this.missingFields();
-    if (this.form.invalid || missing.length) {
-      this.form.markAllAsTouched();
-      const dateErr = this.form.errors?.['dateRange'] ? '\n- La fecha de inicio debe ser menor o igual a la fecha término.' : '';
-      Swal.fire('Faltan datos', `Completa: ${missing.join(', ')}` + dateErr, 'warning');
-      return;
-    }
-
+    if (this.saving) return;
+    this.formMessage = '';
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      const dateErr = this.form.errors?.['dateRange'] ? '\n- La fecha de inicio debe ser menor o igual a la fecha término.' : '';
-      Swal.fire('Faltan datos', 'Completa los campos obligatorios.' + dateErr, 'warning');
+      const labels = {startDate:'salida',endDate:'regreso',comunaId:'comuna',collegeId:'colegio',programId:'programa',curso:'curso',temporada:'temporada'};
+      const missing = this.missingFields().map(key=>labels[key]);
+      this.formMessage = missing.length ? 'Completa los campos o elige una opción de la lista: '+missing.join(', ')+'.' : 'Revisa las fechas del viaje.';
       return;
     }
-
+    this.saving = true;
     const val = this.form.value;
     //console.log(val)
 
@@ -212,11 +214,11 @@ export class NewTourModalComponent implements OnInit {
       addCourse: val.curso,
       collegeName: this.selectedCollege?.name ?? null
     };
-    console.log(payload)
+
     Swal.fire({ title: 'Guardando...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
     // Llama a tu endpoint real
-    console.log(payload)
+
     this.tourService.tourCreate(payload).subscribe({
       next: () => {
         Swal.close();
@@ -226,7 +228,7 @@ export class NewTourModalComponent implements OnInit {
       error: (e) => {
         Swal.close();
         Swal.fire('Error', 'No se pudo crear la gira', 'error');
-        console.error(e);
+        this.saving = false;
       }
     });
   }

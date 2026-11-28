@@ -21,29 +21,11 @@ export class BranchModalEditComponent implements OnInit {
       private branchService: BranchService,
       @Inject(MAT_DIALOG_DATA) public data: any) { }
 
-  ngOnInit(): void {
-    this.obtenercomunaUpdate();
+  ngOnInit() {
+    this.oficina = { ...this.data };
   }
 
-  
-
-  obtenercomunaUpdate(){
-      console.log(this.data);
-      Swal.fire({
-            title: "Cargando...",
-            allowOutsideClick: false,
-            didOpen: () => {
-              Swal.showLoading();
-              if (this.data) {
-                this.oficina = this.data;
-              }
-                  
-              Swal.close();
-            },
-          });
-    }
-  
-    onSave() {
+  onSave() {
       Swal.fire({
         title: "Guardando...",
         text: "Por favor espera mientras se guarda la información.",

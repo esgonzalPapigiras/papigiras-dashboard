@@ -1,10 +1,14 @@
+import { A11yModule } from '@angular/cdk/a11y';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { NgModule } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { HttpClientModule } from '@angular/common/http';
+import { HTTP_INTERCEPTORS, HttpClientModule } from '@angular/common/http';
 import { RouterModule } from '@angular/router';
 import { AppRoutingModule } from './app.routing';
 import { ComponentsModule } from './components/components.module';
+import { AdminSessionInterceptor } from './admin-session.interceptor';
+import { ConsultationInterceptor } from './consultation.interceptor';
+import { environment } from '../environments/environment';
 import { AppComponent } from './app.component';
 import { AdminLayoutComponent } from './layouts/admin-layout/admin-layout.component';
 import { MatPaginatorModule } from '@angular/material/paginator';
@@ -26,6 +30,7 @@ import { PassengerAdultEditDialogComponent } from './tours/passenger-adult-edit-
     FormsModule,
     ReactiveFormsModule,
     HttpClientModule,
+    A11yModule,
     ComponentsModule,
     MatPaginatorModule,
     MatTableModule,
@@ -45,7 +50,7 @@ import { PassengerAdultEditDialogComponent } from './tours/passenger-adult-edit-
     
     
   ],
-  providers: [],
+  providers: environment.readOnly ? [{ provide: HTTP_INTERCEPTORS, useClass: ConsultationInterceptor, multi: true }] : environment.preview ? [] : [{ provide: HTTP_INTERCEPTORS, useClass: AdminSessionInterceptor, multi: true }],
   bootstrap: [AppComponent]
 })
 export class AppModule { }

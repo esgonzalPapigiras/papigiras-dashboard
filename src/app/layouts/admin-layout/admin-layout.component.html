@@ -1,85 +1,18 @@
-<div class="wrapper">
-    <div class="sidebar" data-color="danger" data-background-color="white" data-image="./assets/img/sidebar-1.jpg">
-        <app-sidebar></app-sidebar>
-        <div class="sidebar-background" style="background-image: url(./assets/img/sidebar-4.jpg)"></div>
+<a class="skip" href="#contenido" (click)="$event.preventDefault(); main.focus()">Saltar al contenido</a>
+<div class="pilo-shell">
+<button *ngIf="open" class="nav-shade" aria-label="Cerrar menú" (click)="close()"></button>
+<aside class="pilo-side" [class.is-open]="open" id="pilo-menu" [cdkTrapFocus]="open">
+  <button *ngIf="open" #navClose class="drawer-close iconbtn" aria-label="Cerrar navegación" (click)="close()"><i class="mi" aria-hidden="true">close</i></button>
+  <a class="wordmark" routerLink="/dashboard"><img src="assets/pilo/wordmark.png" alt="Papigiras"></a>
+  <nav aria-label="Navegación principal"><section *ngFor="let group of groups; last as lastGroup">
+    <div *ngIf="!lastGroup" class="nav-group">{{group.title}}</div>
+    <button *ngIf="lastGroup" type="button" class="nav-disclosure" (click)="toggleCatalog()" [attr.aria-expanded]="catalogOpen" aria-controls="catalog-links"><i class="mi" aria-hidden="true">inventory_2</i>Catálogo de agencia<i class="mi" aria-hidden="true">{{catalogOpen?'expand_less':'expand_more'}}</i></button>
+    <div [attr.id]="lastGroup?'catalog-links':null" [hidden]="lastGroup && !catalogOpen">
+    <a *ngFor="let item of group.items" [routerLink]="['/',item[0]]" routerLinkActive="chosen" #active="routerLinkActive" [attr.aria-current]="active.isActive ? 'page' : null"><i class="mi" aria-hidden="true">{{item[1]}}</i>{{item[2]}}</a>
     </div>
-    <div class="main-panel">
-        <app-navbar></app-navbar>
-        <router-outlet></router-outlet>
-        <div *ngIf="isMaps('maps')">
-            <app-footer></app-footer>
-        </div>
-    </div>
-    
-</div>
-<!-- Buy-Modal-angular -->
-<div class="modal modal-angular fade" id="buy" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
-<div class="modal-dialog" role="document">
-    <div class="modal-content">
-        <div class="modal-body text-center">
-            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-            <h4 class="margin-top">
-                Free Version
-            </h4>
-            <div class="separator"></div>
-            <a href="https://www.creative-tim.com/product/material-dashboard" class="modal-button" target="_blank">
-                <div class="wrapper-card">
-                    <div class="image-container">
-                        <img src="./assets/img/html.png" alt="unloaded">
-                    </div>
-                    Html5
-                    <div class="separator"></div>
-                    <div class="product-type">
-                        FREE
-                    </div>
-                </div>
-            </a>
-            <a href="https://www.creative-tim.com/product/material-dashboard-angular2" class="modal-button" target="_blank">
-                <div class="wrapper-card">
-                    <div class="image-container image-angular-cli">
-                        <img src="./assets/img/angular.png" alt="unloaded">
-                    </div>
-                    Angular
-                    <div class="separator"></div>
-                    <div class="product-type">
-                        FREE
-                    </div>
-                </div>
-            </a>
-            <h4>
-                PRO Version
-            </h4>
-            <div class="separator"></div>
-            <a href="https://www.creative-tim.com/product/material-dashboard-pro" class="modal-button" target="_blank">
-                <div class="image-container">
-                    <img src="./assets/img/html.png" alt="unloaded">
-                </div>
-                Html5
-                <div class="separator"></div>
-                <div class="price">
-                    from
-                    <span>
-                        49
-                        <i class="fa fa-usd" aria-hidden="true"></i>
-                    </span>
-                </div>
-            </a>
-            <a href="https://www.creative-tim.com/product/material-dashboard-pro-angular2" class="modal-button" target="_blank">
-                <div class="image-container image-angular-cli">
-                    <img src="./assets/img/angular.png" alt="unloaded">
-                </div>
-                Angular
-                <div class="separator"></div>
-                <div class="price">
-                    from
-                    <span>
-                        59
-                        <i class="fa fa-usd" aria-hidden="true"></i>
-                    </span>
-                </div>
-            </a>
-        </div>
-    </div>
-</div>
-
-</div>
+  </section></nav>
+  <div class="side-account"><span class="account-icon mi" aria-hidden="true">business</span><div><b>{{agency}}</b><small>Panel de agencia</small></div><button (click)="logout()" title="Cerrar sesión" aria-label="Cerrar sesión"><i class="mi" aria-hidden="true">logout</i></button></div>
+</aside>
+<div class="pilo-main" [attr.inert]="open ? '' : null"><header class="pilo-top"><button #navToggle class="menu-toggle" aria-label="Abrir navegación" aria-controls="pilo-menu" [attr.aria-expanded]="open" (click)="openDrawer()"><i class="mi" aria-hidden="true">menu</i></button><span>Plataforma de agencia</span><span aria-hidden="true">/</span><b>{{title}}</b><span class="preview-tag" *ngIf="preview">Vista previa · Datos ficticios</span><span class="preview-tag" *ngIf="readOnly">{{lab ? 'Papigiras LAB' : 'Datos oficiales'}} · Solo lectura</span><a *ngIf="adminUrl as url" class="pilo-edit-access" [href]="url" target="_blank" rel="noopener">Abrir administración</a><span class="preview-tag" *ngIf="!preview && !readOnly">Datos oficiales · Administración</span></header>
+<p *ngIf="logoutFailed" role="alert">No se pudo cerrar la sesión. Vuelve a pulsar Cerrar sesión.</p>
+<main tabindex="-1" #main id="contenido"><router-outlet></router-outlet></main></div></div>

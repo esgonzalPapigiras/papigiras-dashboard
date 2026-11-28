@@ -16,6 +16,8 @@ import { BranchModalEditComponent } from "./branch-modal-edit/branch-modal-edit.
   styleUrls: ["./branch.component.scss"],
 })
 export class BranchComponent implements OnInit {
+  loadingDirectory = true;
+  directoryError = false;
   displayedColumns: string[] = ["branchName", "acciones"];
   dataSource = new MatTableDataSource<Branch>();
 
@@ -83,8 +85,7 @@ export class BranchComponent implements OnInit {
 
   editarBranch(row: any) {
     const dialogRef = this.dialog.open(BranchModalEditComponent, {
-      width: "1300px",
-      height: "600px",
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
       data: row,
     });
     dialogRef.afterClosed().subscribe((result) => {
@@ -96,25 +97,17 @@ export class BranchComponent implements OnInit {
   }
 
   obtenerOficinas() {
-    Swal.fire({
-      title: "Cargando...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.branchService.obtenerOficinas().subscribe((respon) => {
-          this.dataSource = new MatTableDataSource(respon);
-          this.dataSource.paginator = this.paginator;
-          this.dataSource.sort = this.sort;
-          Swal.close();
-        });
-      },
+    this.loadingDirectory = true;
+    this.directoryError = false;
+    this.branchService.obtenerOficinas().subscribe({
+      next: rows => { this.dataSource.data = rows || []; this.loadingDirectory = false; },
+      error: () => { this.loadingDirectory = false; this.directoryError = true; }
     });
   }
 
   addBranch() {
     const dialogRef = this.dialog.open(BranchModalCreateComponent, {
-      width: "1300px",
-      height: "600px",
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
     });
 
     dialogRef.afterClosed().subscribe((result) => {

@@ -12,12 +12,24 @@ import { BusModalCreateComponent } from './bus-modal-create/bus-modal-create.com
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 
+// The consultation panel can export its own files while disconnected from the editing API.
+const busReportColumns: {key: keyof BusFullDTO; label: string; required: boolean; hint: string}[] = [
+  {key:'patente', label:'Patente', required:true, hint:'Letras y números de la patente del bus.'},
+  {key:'anoBus', label:'Año del bus', required:true, hint:'Escribe los cuatro dígitos del año.'},
+  {key:'empresa', label:'Empresa', required:false, hint:'Nombre de la empresa de transporte.'},
+  {key:'modelo', label:'Modelo', required:false, hint:'Nombre del modelo del bus.'},
+  {key:'marca', label:'Marca', required:true, hint:'Nombre de la marca del bus.'},
+  {key:'capacidad', label:'Capacidad', required:false, hint:'Cantidad de asientos. Deja la celda vacía si la desconoces.'}
+];
+
 @Component({
   selector: 'app-buses',
   templateUrl: './buses.component.html',
   styleUrls: ['./buses.component.scss']
 })
 export class BusesComponent implements OnInit {
+  loadingDirectory = true;
+  directoryError = false;
 
   displayedColumns: string[] = [
     "patente",
@@ -46,15 +58,12 @@ export class BusesComponent implements OnInit {
     this.dataSource.sort = this.sort;
     this.dataSource.paginator = this.paginator;
   }
-  obtenerBuses(): void {
+  obtenerBuses() {
+    this.loadingDirectory = true;
+    this.directoryError = false;
     this.busService.obtenerBuses().subscribe({
-      next: (data) => {
-        this.dataSource.data = data;
-        console.log("Buses:", data);
-      },
-      error: (err) => {
-        console.error("Error fetching buses", err);
-      }
+      next: rows => { this.dataSource.data = rows || []; this.loadingDirectory = false; },
+      error: () => { this.loadingDirectory = false; this.directoryError = true; }
     });
   }
   applyFilter(event: Event) {
@@ -69,10 +78,9 @@ export class BusesComponent implements OnInit {
     }
   }
   editarBus(row: any) {
-    //console.log(row)
+
     const dialogRef = this.dialog.open(BusModalEditComponent, {
-      width: '1300px',
-      height: '600px',
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
       data: row.id // or row.id, whatever your backend sends
     });
     dialogRef.afterClosed().subscribe((result) => {
@@ -116,16 +124,7 @@ export class BusesComponent implements OnInit {
     });
   }
   downloadTemplate() {
-    const url = 'assets/templates/Buses_CargaMasiva.xlsx';
-    fetch(url)
-      .then(res => res.blob())
-      .then(blob => {
-        const link = document.createElement('a');
-        link.href = window.URL.createObjectURL(blob);
-        link.download = 'Template_Buses_CargaMasiva.xlsx';
-        link.click();
-        window.URL.revokeObjectURL(link.href);
-      });
+    this.downloadBusReport([], 'Template_Buses_CargaMasiva.xlsx');
   }
   triggerFileInput() {
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
@@ -162,22 +161,25 @@ export class BusesComponent implements OnInit {
     }
   }
   downloadBuses() {
-    const buses = this.dataSource.data;
-    if (!buses || buses.length === 0) {
-      return;
-    }
-    const worksheet = XLSX.utils.json_to_sheet(buses.map(bus => ({
-      Patente: bus.patente,
-      Año: bus.anoBus,
-      Empresa: bus.empresa,
-      Modelo: bus.modelo,
-      Marca: bus.marca
-    })));
+    this.downloadBusReport(this.dataSource.data, 'buses.xlsx');
+  }
+  private downloadBusReport(buses: BusFullDTO[], filename: string) {
+    const headers = busReportColumns.map(col => col.label + (col.required ? ' · Obligatorio' : ' · Opcional'));
+    const rows = buses.map(bus => busReportColumns.map(({key}) =>
+      key === 'capacidad' && bus.capacidad === 0 ? '' : bus[key]));
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    worksheet['!cols'] = headers.map(label => ({wch: Math.max(22, label.length + 4)}));
+    const guide = XLSX.utils.aoa_to_sheet([
+      ['Columna', 'Cuándo completarla', 'Cómo escribir el dato'],
+      ...busReportColumns.map(col => [col.label, col.required ? 'Obligatorio' : 'Opcional', col.hint])
+    ]);
+    guide['!cols'] = [{wch:20}, {wch:23}, {wch:65}];
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Buses');
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Datos');
+    XLSX.utils.book_append_sheet(workbook, guide, 'Instrucciones');
     const excelBuffer: any = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
     const blob = new Blob([excelBuffer], { type: 'application/octet-stream' });
-    saveAs(blob, 'buses.xlsx');
+    saveAs(blob, filename);
   }
 
 }

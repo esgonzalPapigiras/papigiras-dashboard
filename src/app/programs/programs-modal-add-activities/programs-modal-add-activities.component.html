@@ -1,56 +1,9 @@
-<mat-form-field appearance="fill">
-  <mat-label>Selecciona una Actividad</mat-label>
-  <mat-select [(value)]="selectedActivities" multiple>
-    <mat-select-trigger>
-      {{ selectedProgramsText }}
-    </mat-select-trigger>
-    <div mat-select-search>
-      <mat-form-field appearance="fill">
-        <input matInput placeholder="Buscar" [(ngModel)]="searchTerm" />
-      </mat-form-field>
-    </div>
-    <mat-option *ngFor="let programs of filteredPrograms()" [value]="programs">
-      {{ programs.itinerary_name }}
-    </mat-option>
-  </mat-select>
-</mat-form-field>
-<button mat-raised-button color="primary" (click)="sendCoordinators()">Enviar Selección</button>
-
-<div class="card">
-  <div class="card-header card-header-danger">
-    <h4 class="card-title">Listado Actividades</h4>
-  </div>
-  <div class="card-body">
-    <mat-form-field appearance="standard">
-      <mat-label>Filtro</mat-label>
-      <input matInput (keyup)="applyFilter($event)" placeholder="Busqueda ...." #input />
-    </mat-form-field>
-    <table mat-table [dataSource]="dataSource" matSort (matSortChange)="announceSortChange($event)"
-      class="mat-elevation-z8">
-      <!-- Position Column -->
-      <ng-container matColumnDef="itineraryName">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>Nombre Actividad</th>
-        <td mat-cell *matCellDef="let element">{{ element.itineraryName }}</td>
-      </ng-container>
-      <ng-container matColumnDef="itineraryIncludes">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>Nombre Proveedor</th>
-        <td mat-cell *matCellDef="let element">{{ element.itineraryIncludes }}</td>
-      </ng-container>
-      <ng-container matColumnDef="itineraryDescription">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>Descripcion Actividad</th>
-        <td mat-cell *matCellDef="let element">{{ element.itineraryDescription }}</td>
-      </ng-container>
-      <ng-container matColumnDef="acciones">
-        <th mat-header-cell *matHeaderCellDef mat-sort-header>Acciones</th>
-        <td mat-cell *matCellDef="let row" class="action-buttons">
-          <button mat-icon-button color="error" (click)="applyDelete(row)" matTooltip="Eliminar">
-            <mat-icon>delete</mat-icon>
-          </button>
-        </td>
-      </ng-container>
-      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-      <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
-    </table>
-    <mat-paginator [pageSizeOptions]="[5, 10, 25, 100]" aria-label="Select page of users"></mat-paginator>
-  </div>
-</div>
+<app-trip-sheet title="Actividades del programa" icon="flag" [subtitle]="data.longName || data.toursName" editPath="/programs" [state]="state">
+  <p class="ts-empty" *ngIf="loading" role="status">Consultando actividades…</p><p class="ts-error" *ngIf="failed" role="alert">No se pudieron cargar las actividades. <button class="ts-link" (click)="load()">Reintentar</button></p>
+  <ng-container *ngIf="!loading && !failed"><h3 class="ts-label">Itinerario <span>{{assigned.length}}</span></h3><p class="ts-empty" *ngIf="!assigned.length">Sin actividades asignadas.</p>
+    <div class="ts-row" *ngFor="let a of assigned"><div class="ts-person"><b>{{a.itineraryName}}</b><small>{{a.itineraryDescription}}</small><small *ngIf="a.itineraryIncludes">{{a.itineraryIncludes}}</small></div><button *ngIf="!state.readOnly" class="ts-link" [disabled]="state.busy" (click)="removing=a">Quitar</button></div>
+    <section class="ts-confirm" *ngIf="removing"><b>¿Quitar {{removing.itineraryName}} del programa?</b><div><button class="ts-secondary" [disabled]="state.busy" (click)="removing=undefined">Cancelar</button><button class="ts-danger" [disabled]="state.busy" (click)="remove()">Quitar actividad</button></div></section>
+    <section *ngIf="!state.readOnly" class="ts-section"><h3 class="ts-label">Catálogo de actividades</h3><label class="ts-search"><i class="mi" aria-hidden="true">search</i><input type="search" aria-label="Buscar actividad" placeholder="Buscar actividad" [(ngModel)]="query"></label>
+      <div class="ts-choices"><label class="ts-choice" *ngFor="let a of choices"><input type="checkbox" [disabled]="state.busy" [checked]="selected.includes(a)" (change)="toggle(a)"><span><b>{{a.itinerary_name}}</b><small>{{a.itinerary_description}}</small></span></label><p class="ts-empty" *ngIf="!choices.length">Sin coincidencias.</p></div></section></ng-container>
+  <div sheetActions><button class="ts-primary" [disabled]="state.busy || loading || failed || !selected.length" (click)="add()">{{state.busy?'Guardando…':'Agregar al programa'}}</button></div>
+</app-trip-sheet>

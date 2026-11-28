@@ -20,24 +20,8 @@ export class ProgramsModalEditComponent implements OnInit {
     @Inject(MAT_DIALOG_DATA) public data: any,
   ) { }
 
-  ngOnInit(): void {
-    if (this.data) {
-      this.program = this.data;
-    }
-  }
-
-  obtenercomunaUpdate() {
-    Swal.fire({
-      title: "Cargando...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        if (this.data) {
-          this.program = this.data;
-        }
-        Swal.close();
-      },
-    });
+  ngOnInit() {
+    this.program = { ...this.data };
   }
 
   onSave() {

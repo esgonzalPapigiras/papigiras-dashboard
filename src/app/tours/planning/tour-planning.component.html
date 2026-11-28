@@ -1,0 +1,100 @@
+<section class="planner" aria-label="Programación de giras">
+  <header class="plan-head">
+    <div class="period-heading">
+      <h2 aria-live="polite">{{title}}</h2>
+      <p>{{shown.length}} {{shown.length === 1 ? 'gira en este período' : 'giras en este período'}}</p>
+    </div>
+    <div class="plan-options">
+      <div *ngIf="plan.view === 'calendario'" class="scale-switch" role="group" aria-label="Escala del calendario">
+        <button *ngFor="let s of scales" type="button" [attr.aria-pressed]="s.id === plan.scale" (click)="planChange.emit({scale:s.id})">{{s.label}}</button>
+      </div>
+      <label *ngIf="plan.view === 'cronograma'" class="gantt-scale">Horizonte
+        <select aria-label="Horizonte del cronograma" [ngModel]="plan.weeks" (ngModelChange)="planChange.emit({weeks:$event})">
+          <option [ngValue]="2">2 semanas</option><option [ngValue]="4">4 semanas</option><option [ngValue]="8">8 semanas</option>
+        </select>
+      </label>
+      <div class="period-nav" role="group" aria-label="Navegar por fechas">
+        <button type="button" class="nav-arrow" aria-label="Período anterior" (click)="step(-1)"><i class="mi" aria-hidden="true">chevron_left</i></button>
+        <button type="button" (click)="go(currentDay)">Hoy</button>
+        <button type="button" class="nav-arrow" aria-label="Período siguiente" (click)="step(1)"><i class="mi" aria-hidden="true">chevron_right</i></button>
+      </div>
+      <label class="jump-date"><span>Ir a fecha</span>
+        <input #dateField type="date" aria-label="Ir a fecha" min="1901-01-01" max="9998-12-31" [value]="plan.date" (change)="go(dateField.value)">
+      </label>
+    </div>
+  </header>
+
+  <ng-container *ngIf="plan.view === 'cronograma' && ganttRows.length">
+    <div class="gantt-scroll" role="region" aria-label="Cronograma de giras por semana" tabindex="0">
+      <div class="gantt-inner" [style.--weeks]="plan.weeks" [style.min-width.rem]="13 + plan.weeks * (plan.weeks === 8 ? 6 : 8.5)">
+        <div class="gantt-line gantt-axis">
+          <div class="gantt-fixed axis-name">Gira</div>
+          <div class="axis-time">
+            <div class="week-ticks"><span *ngFor="let first of weekStarts">{{shortDay(first)}}</span></div>
+            <div class="day-ticks" *ngIf="plan.weeks < 8"><span *ngFor="let d of axisDays" [class.today-tick]="d.date === currentDay" [title]="fullDay(d.date)">{{d.number}}</span></div>
+          </div>
+        </div>
+        <div *ngFor="let bar of ganttRows" class="gantt-line">
+          <a class="gantt-fixed gantt-identity" routerLink="/tours" queryParamsHandling="merge" [queryParams]="{gira:bar.trip.id,accion:null}" [attr.aria-label]="tripLabel(bar.trip)">
+            <strong>{{bar.trip.school}}</strong><small>{{bar.trip.course}}<ng-container *ngIf="bar.trip.course && bar.trip.destination"> · </ng-container>{{bar.trip.destination}}</small>
+            <span class="team"><i class="mi" aria-hidden="true">badge</i>{{teamLabel(bar.trip,false)}}</span>
+          </a>
+          <div class="gantt-track">
+            <span *ngIf="todayOffset !== null" class="today-line" [style.left.%]="todayOffset" aria-hidden="true"></span>
+            <a class="gantt-bar" [ngClass]="status(bar.trip)" [class.from-before]="bar.continuesLeft" [class.to-after]="bar.continuesRight"
+               [style.left.%]="bar.left" [style.width.%]="bar.width" routerLink="/tours" queryParamsHandling="merge" [queryParams]="{gira:bar.trip.id,accion:null}"
+               [attr.aria-label]="tripLabel(bar.trip)" [title]="tripLabel(bar.trip)" tabindex="-1">
+              <span *ngIf="bar.width >= 5"><ng-container *ngIf="bar.width >= 24">{{shortDay(bar.trip.start)}} – {{shortDay(bar.trip.end)}} · </ng-container>{{bar.days}} {{bar.days === 1 ? 'día' : 'días'}}</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <div *ngIf="plan.view === 'calendario' && plan.scale !== 'dia'" class="calendar" [class.month]="plan.scale === 'mes'" [class.week]="plan.scale === 'semana'">
+    <div class="weekdays" aria-hidden="true"><span *ngFor="let d of weekdays">{{d}}</span></div>
+    <div class="calendar-week" *ngFor="let w of calendar">
+      <div class="day-cells">
+        <div *ngFor="let d of w.days" class="day-cell" [class.outside]="!d.inPeriod" [class.is-today]="d.date === currentDay">
+          <button type="button" class="date-button" [attr.aria-label]="d.inPeriod ? fullDay(d.date)+' · '+d.count+(d.count === 1 ? ' gira' : ' giras') : fullDay(d.date)" [attr.aria-current]="d.date === currentDay ? 'date' : null" (click)="openDay(d.date)">
+            <span class="date-number">{{d.number}}</span><small *ngIf="d.count && d.inPeriod" class="mobile-count">{{d.count}}</small>
+          </button>
+        </div>
+      </div>
+      <div class="calendar-bars" *ngIf="w.bars.length">
+        <a *ngFor="let b of w.bars" class="cal-bar" [ngClass]="status(b.trip)" [style.grid-column]="b.column+' / span '+b.span" [style.grid-row]="b.lane"
+           routerLink="/tours" queryParamsHandling="merge" [queryParams]="{gira:b.trip.id,accion:null}" [attr.aria-label]="tripLabel(b.trip)" [title]="tripLabel(b.trip)">
+          <span>{{b.trip.school}}<ng-container *ngIf="b.trip.course"> · {{b.trip.course}}</ng-container></span>
+        </a>
+      </div>
+      <div class="overflow-days" *ngIf="plan.scale === 'mes'">
+        <div *ngFor="let d of w.days"><button type="button" *ngIf="d.more" class="more-link" [attr.aria-label]="'Ver las '+d.count+' giras del '+fullDay(d.date)" (click)="openDay(d.date)">+{{d.more}} más</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="plan.view === 'calendario' && plan.scale === 'dia' && shown.length" class="agenda">
+    <a class="agenda-trip" *ngFor="let t of shown;trackBy:trackTrip" routerLink="/tours" queryParamsHandling="merge" [queryParams]="{gira:t.id,accion:null}">
+      <span class="agenda-icon" aria-hidden="true"><i class="mi">{{t.start === plan.date ? 'north_east' : t.end === plan.date ? 'south_east' : 'directions_bus'}}</i></span>
+      <span class="agenda-identity"><strong>{{t.school}}</strong><small>{{t.course}}<ng-container *ngIf="t.course && t.destination"> · </ng-container>{{t.destination}}</small><span class="team"><i class="mi" aria-hidden="true">badge</i>{{teamLabel(t,false)}}</span></span>
+      <span class="agenda-dates">{{spanLabel(t)}}</span>
+      <span class="event-label">{{dayEvent(t)}}</span><i class="mi forward" aria-hidden="true">chevron_right</i>
+    </a>
+  </div>
+
+  <div *ngIf="!shown.length" class="plan-empty" role="status">
+    <i class="mi" aria-hidden="true">event_available</i>
+    <div><strong>No hay giras programadas en este período.</strong>
+      <button *ngIf="nextStart" type="button" class="next-start" (click)="go(nextStart)">Ir a la próxima salida · {{shortDay(nextStart)}} {{nextStart.slice(0,4)}} <span aria-hidden="true">→</span></button>
+    </div>
+  </div>
+  <div *ngIf="shown.length && (plan.view === 'cronograma' || plan.scale !== 'dia')" class="plan-legend" aria-label="Estados de las giras">
+    <span><i class="legend-mark proxima"></i>Próxima</span><span><i class="legend-mark en-curso"></i>En curso</span><span><i class="legend-mark finalizada"></i>Finalizada</span>
+    <span *ngIf="plan.view === 'cronograma' && todayOffset !== null"><i class="today-mark"></i>Hoy</span>
+  </div>
+  <details *ngIf="undated.length" class="undated">
+    <summary>{{undated.length}} {{undated.length === 1 ? 'gira con fechas por revisar' : 'giras con fechas por revisar'}}</summary>
+    <a *ngFor="let t of undated;trackBy:trackTrip" routerLink="/tours" queryParamsHandling="merge" [queryParams]="{gira:t.id,accion:null}">{{t.school}}<ng-container *ngIf="t.course"> · {{t.course}}</ng-container><i class="mi" aria-hidden="true">chevron_right</i></a>
+  </details>
+</section>

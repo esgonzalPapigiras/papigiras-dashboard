@@ -1,73 +1,57 @@
-<div class="main-content" style="width: 100%; padding: 20px">
-  <div class="container-fluid" style="width: 100%; padding: 20px">
-    <div class="row">
-      <div class="col-md-12" style="width: 100%; padding: 20px">
-        <div class="button-container" style="display: flex; gap: 15px; justify-content: start; margin-bottom: 10px;">
-          <input type="file" #fileUploader style="display:none" (change)="onFileSelected($event)" />
-        </div>
-        <div class="card">
-          <div class="card-header card-header-danger">
-            <h4 class="card-title">Documentos Extras</h4>
-          </div>
-          <div class="button-container" style="display: flex;gap: 15px;justify-content: start;margin: 15px;">
-            <button mat-raised-button color="primary" (click)="addExtraDocumentRow()">
-              Agregar documento extra
-            </button>
-          </div>
-          <div class="card-body">
-            <table mat-table [dataSource]="dataSource" class="mat-elevation-z8" style="width: 100%;">
-              <!-- Position Column -->
-              <ng-container matColumnDef="documentType">
-                <th mat-header-cell *matHeaderCellDef>
-                  Tipo Documento
-                </th>
-                <td mat-cell *matCellDef="let element">
-                  {{ element.documentType }}
-                </td>
-              </ng-container>
-              <ng-container matColumnDef="documentName">
-                <th mat-header-cell *matHeaderCellDef>
-                  Nombre Documento
-                </th>
-                <td mat-cell *matCellDef="let element">
-                  {{ element.documentName }}
-                </td>
-              </ng-container>
-              <ng-container matColumnDef="visibleToAll">
-                <th mat-header-cell *matHeaderCellDef>
-                  Visible
-                </th>
-                <td mat-cell *matCellDef="let row">
-                  <button mat-icon-button [disabled]="!row.documentId" [color]="row.visibleToAll ? 'primary' : 'warn'"
-                    (click)="toggleVisibleLocal(row)" matTooltip="Cambiar visibilidad">
-                    <mat-icon>
-                      {{ row.visibleToAll ? 'visibility' : 'visibility_off' }}
-                    </mat-icon>
-                  </button>
-                </td>
-              </ng-container>
-              <ng-container matColumnDef="acciones">
-                <th mat-header-cell *matHeaderCellDef class="action-cell">Acciones</th>
-                <td mat-cell *matCellDef="let row" class="action-cell">
-                  <div class="action-buttons">
-                    <button mat-icon-button color="primary" (click)="chooseFile(row)" matTooltip="Subir">
-                      <mat-icon>upload</mat-icon>
-                    </button>
-                    <button mat-icon-button color="error" (click)="applyDelete(row)" matTooltip="Eliminar">
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                    <button mat-icon-button color="primary" (click)="applyDownload(row)" matTooltip="Descargar">
-                      <mat-icon>download</mat-icon>
-                    </button>
-                  </div>
-                </td>
-              </ng-container>
-              <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-              <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
-            </table>
-          </div>
-        </div>
-      </div>
+<app-trip-sheet title="Documentos de la gira" icon="folder_open" [task]="task" [state]="state">
+  <p class="ts-empty" role="status" *ngIf="loading">Consultando documentos…</p>
+  <p class="ts-error" role="alert" *ngIf="!loading && failed">No se pudo leer la carpeta. <button class="ts-link" [disabled]="state.busy" (click)="load()">Reintentar</button></p>
+  <ng-container *ngIf="!loading && !failed">
+    <nav class="ts-folders" aria-label="Tipos de documento">
+      <button type="button" *ngFor="let pair of types" [attr.aria-pressed]="kind===pair[0]" [disabled]="state.busy || !!pending || !!checkingAudience" (click)="selectKind(pair[0])">{{pair[1]}} <span *ngIf="count(pair[0])">{{count(pair[0])}}</span></button>
+    </nav>
+    <div class="document-list-heading">
+      <h3 class="ts-label">Archivos <span>{{files.length}}</span></h3>
+      <button class="ts-link" [disabled]="state.busy || !!checkingAudience" (click)="load()">Actualizar lista</button>
     </div>
+    <p class="ts-empty" *ngIf="!files.length">Sin archivos en esta carpeta.</p>
+    <article class="ts-file" *ngFor="let file of files">
+      <div class="ts-row">
+        <span class="ts-file-icon mi" aria-hidden="true">description</span>
+        <div class="ts-person"><b>{{file.documentName}}</b></div>
+        <button class="ts-link" [disabled]="downloading || state.busy" (click)="download(file)">Descargar</button>
+      </div>
+      <div class="audience" [class.shared]="file.visibleToAll && !teamOnly(file)" [class.unconfirmed]="checkingAudience?.id === file.documentId">
+        <i class="mi" aria-hidden="true">{{checkingAudience?.id === file.documentId ? 'schedule' : file.visibleToAll && !teamOnly(file) ? 'groups' : 'lock'}}</i>
+        <div *ngIf="checkingAudience?.id !== file.documentId; else checking"><strong>{{audience(file)}}</strong>
+          <small>{{file.visibleToAll && !teamOnly(file) ? 'Pueden consultarlo la agencia, los coordinadores, los apoderados y los alumnos de esta gira.' : 'Solo la agencia y los coordinadores asignados pueden abrirlo.'}}</small>
+          <small *ngIf="file.visibleToAll && !teamOnly(file) && !appPreview(file.documentName)">El visor de la app admite PDF e imágenes PNG o JPEG.</small>
+        </div>
+        <ng-template #checking><strong>Acceso pendiente de confirmar</strong></ng-template>
+      </div>
+      <div class="ts-file-actions" *ngIf="editingAudience !== file.documentId">
+        <button class="ts-link" [disabled]="state.busy || downloading || !!pending || !!checkingAudience" (click)="checkFile(file)">Comprobar archivo</button>
+        <button *ngIf="!state.readOnly && !teamOnly(file)" class="ts-link" [disabled]="state.busy || !!pending || !!checkingAudience" (click)="editAudience(file)">Cambiar quién puede verlo</button>
+        <button *ngIf="!state.readOnly" class="ts-link" [disabled]="state.busy || !!pending || !!checkingAudience" (click)="removing=file">Eliminar</button>
+      </div>
+      <fieldset class="audience-edit" *ngIf="!state.readOnly && editingAudience === file.documentId && !checkingAudience">
+        <legend>¿Quién puede ver este documento?</legend>
+        <label><input type="radio" [name]="'audience-'+file.documentId" [checked]="!share" (change)="share=false"><span><b>Solo el equipo de la gira</b><small>Oculto en la app para apoderados y alumnos.</small></span></label>
+        <label><input type="radio" [name]="'audience-'+file.documentId" [checked]="share" (change)="share=true"><span><b>Compartir con las familias</b><small>El documento aparecerá para los apoderados y alumnos de esta gira.</small></span></label>
+        <div class="audience-actions"><button class="ts-secondary" (click)="editingAudience=undefined">Cancelar</button>
+          <button class="ts-primary" [disabled]="share === file.visibleToAll || state.busy" (click)="visibility(file)">{{share ? 'Compartir con las familias' : 'Dejar solo para el equipo'}}</button></div>
+      </fieldset>
+    </article>
+    <section class="ts-confirm" *ngIf="removing"><b>¿Eliminar {{removing.documentName}} de la gira?</b><div><button class="ts-secondary" [disabled]="state.busy" (click)="removing=undefined">Cancelar</button><button class="ts-danger" [disabled]="state.busy" (click)="remove()">Eliminar archivo</button></div></section>
+  </ng-container>
+  <section class="ts-picked" *ngIf="pending">
+    <i class="mi" aria-hidden="true">attach_file</i>
+    <div class="ts-person"><b>{{pending.name}}</b><small aria-live="polite">{{phase==='sending' ? 'Subiendo archivo…' : phase==='checking' ? 'Comprobando el contenido guardado…' : phase==='ready' ? 'Al subirlo, solo la agencia y los coordinadores podrán verlo.' : phase==='absent' ? 'El archivo no figura en la gira.' : 'Carga sin confirmar.'}}</small></div>
+    <button class="ts-link" [disabled]="state.busy" (click)="discard()">{{phase==='ready'?'Quitar':'Cerrar comprobación'}}</button>
+  </section>
+  <div sheetActions>
+    <input type="file" #picker hidden (change)="pick($event)">
+    <button *ngIf="checkingAudience" class="ts-primary" [disabled]="state.busy" (click)="visibility()">{{state.busy?'Comprobando acceso…':'Comprobar acceso'}}</button>
+    <ng-container *ngIf="!checkingAudience">
+      <button *ngIf="!pending && canUpload" class="ts-primary" [disabled]="state.busy" (click)="picker.click()"><i class="mi" aria-hidden="true">attach_file</i>Elegir archivo</button>
+      <button *ngIf="pending && phase==='ready'" class="ts-primary" [disabled]="state.busy || !canUpload" (click)="upload()">Subir documento</button>
+      <button *ngIf="pending && phase==='absent'" class="ts-primary" [disabled]="state.busy || !canUpload" (click)="upload()">Volver a subir</button>
+      <button *ngIf="pending && phase!=='ready' && phase!=='absent'" class="ts-primary" [disabled]="state.busy" (click)="upload(true)">{{state.busy ? (phase==='sending'?'Subiendo…':'Comprobando…') : 'Comprobar carga'}}</button>
+    </ng-container>
   </div>
-</div>
+</app-trip-sheet>

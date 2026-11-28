@@ -1,15 +1,13 @@
-<div class="modal-header">
-    <h5 class="modal-title">Ingresar Datos</h5>
-  </div>
-  <div class="modal-body">
+<header class="task-modal-head"><h2 mat-dialog-title>Nuevo coordinador</h2><button class="iconbtn" type="button" mat-dialog-close aria-label="Cerrar ventana"><i class="mi" aria-hidden="true">close</i></button></header>
+  <div class="modal-body agency-form">
     <form #coordinatorForm="ngForm">
       <div class="form-row">
         <div class="form-group col-md-6">
-          <label for="rut">Rut</label>
+          <label for="rut">RUT</label>
           <input type="text" class="form-control" id="rut" [(ngModel)]="coordinator.rut" name="rut" required />
         </div>
         <div class="form-group col-md-6">
-          <label for="coordinatorName">Nombre Coordinador</label>
+          <label for="coordinatorName">Nombres</label>
           <input type="text" class="form-control" id="coordinatorName" [(ngModel)]="coordinator.coordinatorName" name="coordinatorName" required />
         </div>
       </div>
@@ -32,18 +30,11 @@
           <label for="coordinatorResidencia">Residencia</label>
           <input type="text" class="form-control" id="coordinatorResidencia" [(ngModel)]="coordinator.coordinatorResidencia" name="coordinatorResidencia" required />
         </div>
-        <div class="form-group col-md-6">
-            <label for="coordinatorOficina">Oficina</label>
-            <select class="form-control" id="coordinatorOficina" [(ngModel)]="coordinator.coordinatorOficina" name="coordinatorOficina" required>
-              <!-- Usamos 'branch' para obtener las oficinas -->
-              <option *ngFor="let office of branch" [value]="office.branchId">{{ office.branchName }}</option>
-            </select>
-          </div>
       </div>
   
       <div class="form-row">
         <div class="form-group col-md-6">
-          <label for="coordinatorFechaNacimiento">Fecha Nacimiento</label>
+          <label for="coordinatorFechaNacimiento">Fecha de nacimiento</label>
           <input type="date" class="form-control" id="coordinatorFechaNacimiento" [(ngModel)]="coordinator.coordinatorFechaNacimiento" name="coordinatorFechaNacimiento" required />
         </div>
       </div>
@@ -86,13 +77,9 @@
           <label for="coordinatorProfesion">Profesión</label>
           <input type="text" class="form-control" id="coordinatorProfesion" [(ngModel)]="coordinator.coordinatorProfesion" name="coordinatorProfesion" />
         </div>
-        <div class="form-group col-md-6">
-          <label for="coordinatorEmpresa">Empresa</label>
-          <input type="text" class="form-control" id="coordinatorEmpresa" [(ngModel)]="coordinator.coordinatorEmpresa" name="coordinatorEmpresa" />
-        </div>
       </div>
   
-      <button type="submit" class="btn btn-primary" (click)="onSave()">Guardar</button>
+      <button data-edicion type="submit" class="btn btn-primary" (click)="onSave()">Crear</button>
     </form>
   </div>
   

@@ -1,0 +1,78 @@
+<header class="sheet-head">
+  <div>
+    <h2 mat-dialog-title>{{title}}</h2>
+    <p class="context" *ngIf="data.action==='workbook' && !result">{{data.tripCode ? 'Nómina de la gira ' + data.tripCode : 'Todas las temporadas de la agencia'}}</p>
+  </div>
+  <button class="close" type="button" aria-label="Cerrar" (click)="close()" [disabled]="saving">×</button>
+</header>
+<input #workbookFile type="file" hidden accept=".xlsx" (change)="select(workbookFile)">
+<mat-dialog-content [attr.aria-busy]="busy">
+  <p *ngIf="error" class="error" role="alert">{{error}}</p>
+  <p *ngIf="busy" role="status">{{saving ? 'Guardando los cambios…' : 'Procesando…'}}</p>
+  <ng-container *ngIf="!review && !result">
+    <ng-container *ngIf="data.action==='workbook'; else individual">
+      <fieldset class="modes" [disabled]="busy">
+        <legend class="cdk-visually-hidden">Cómo cargar los datos</legend>
+        <label class="mode" [class.chosen]="!sync">
+          <input type="radio" name="mode" [checked]="!sync" (change)="chooseMode(false)">
+          <span><b>Agregar nuevos datos</b><small>Agrega filas nuevas y conserva los registros actuales.</small></span>
+        </label>
+        <label class="mode" [class.chosen]="sync">
+          <input type="radio" name="mode" [checked]="sync" (change)="chooseMode(true)">
+          <span><b>Reemplazar listado con Excel</b><small>Actualiza el listado una vez. Al confirmar, se eliminarán los registros que falten en el Excel.</small></span>
+        </label>
+      </fieldset>
+      <div class="download-area" aria-live="polite">
+        <button type="button" class="download" (click)="download()" [disabled]="busy">
+          <i class="mi" aria-hidden="true">file_download</i>{{sync ? 'Descargar listado completo' : 'Descargar plantilla vacía'}}
+        </button>
+        <p>La hoja Instrucciones incluye formatos y ejemplos.</p>
+      </div>
+    </ng-container>
+    <ng-template #individual>
+      <ng-container *ngIf="editor">
+        <p *ngIf="data.action==='delete'">Revisa la ficha. La plataforma comprobará si tiene giras u otros registros asociados antes de ofrecerte confirmar.</p>
+        <p class="context" *ngIf="data.module==='buses' && data.action!=='delete'">Los campos con * son obligatorios.</p>
+        <div class="form-grid"><label *ngFor="let col of editor.columns">
+          <span>{{col.label}}{{col.required ? ' *' : ''}}</span>
+          <select *ngIf="editor.choices[col.key]; else entry" [(ngModel)]="values[col.key]" [disabled]="fixed(col.key) || busy">
+            <option value="">Seleccionar</option><option *ngFor="let option of editor.choices[col.key]" [value]="option.value">{{option.label}}</option>
+          </select><ng-template #entry><input [(ngModel)]="values[col.key]" [attr.aria-required]="col.required" [readonly]="fixed(col.key) || busy" [placeholder]="col.key==='tour_sales_uuid' && data.action==='create' ? 'Se genera al guardar' : ''"></ng-template>
+        </label></div>
+      </ng-container>
+      <button *ngIf="!editor && !busy" (click)="load()">Cargar ficha</button>
+    </ng-template>
+  </ng-container>
+  <ng-container *ngIf="review || result">
+    <div class="stats" *ngIf="(result || review.counts) as c">
+      <div><b>{{c.added}}</b>Altas</div><div><b>{{c.edited}}</b>Modificaciones</div>
+      <div><b>{{c.removed}}</b>Bajas</div><div><b>{{c.unchanged}}</b>Sin cambios</div>
+    </div>
+    <ng-container *ngIf="review && !result">
+      <p class="review-mode" *ngIf="data.action==='workbook'">{{sync ? 'Reemplazar listado con Excel' : 'Agregar nuevos datos'}} · {{data.title}}</p>
+      <section *ngIf="review.issues.length" class="issues" role="alert"><h3>Resuelve estos puntos para continuar</h3>
+        <ul><li *ngFor="let issue of review.issues | slice:issuePage*pageSize:(issuePage+1)*pageSize"><b *ngIf="issue.line">Fila {{issue.line}}. </b>{{issue.message}}</li></ul>
+        <div *ngIf="review.issues.length > pageSize" class="paging"><button [disabled]="!issuePage" (click)="issuePage=issuePage-1">Anteriores</button><button [disabled]="(issuePage+1)*pageSize >= review.issues.length" (click)="issuePage=issuePage+1">Siguientes</button></div>
+      </section>
+      <section *ngIf="review.counts.removed && !result" class="warning">
+        <b>{{removalText}}</b><p>{{review.issues.length ? 'La carga está bloqueada. Revisa los motivos indicados.' : 'Revisa cuáles son antes de confirmar.'}}</p>
+        <button *ngIf="shownAction!=='delete'" (click)="showChanges('delete')">Ver sólo las bajas</button>
+      </section>
+      <section *ngIf="review.changes.length"><h3>{{shownAction==='delete' ? 'Registros que se eliminarían' : 'Detalle de los cambios'}}</h3>
+        <button *ngIf="shownAction" (click)="showChanges('')">Ver todos los cambios</button>
+        <ul class="changes"><li *ngFor="let change of visibleChanges | slice:page*pageSize:(page+1)*pageSize">
+          <b>{{actionNames[change.action]}} · {{change.label}}</b><small *ngIf="change.fields.length">{{change.fields.join(', ')}}</small></li></ul>
+        <div *ngIf="visibleChanges.length > pageSize" class="paging"><button [disabled]="!page" (click)="page=page-1">Anteriores</button><button [disabled]="(page+1)*pageSize >= visibleChanges.length" (click)="page=page+1">Siguientes</button></div>
+      </section>
+      <p *ngIf="!review.changes.length && !review.issues.length">Los datos ya coinciden con el catálogo.</p>
+      <label *ngIf="emptying && review.confirmation" class="warning"><input type="checkbox" [(ngModel)]="emptyConfirmed"> Confirmo la baja de los {{review.counts.removed}} registros de {{data.tripCode ? "esta gira" : "este módulo"}}.</label>
+    </ng-container>
+  </ng-container>
+</mat-dialog-content>
+<footer><button (click)="close()" [disabled]="saving">{{result ? 'Listo' : 'Cancelar'}}</button>
+  <button type="button" class="primary" *ngIf="data.action==='workbook' && !review && !result"
+    (click)="workbookFile.click()" [disabled]="busy">Elegir Excel y revisar</button>
+  <button *ngIf="!result && review" (click)="reset()" [disabled]="busy">Volver</button>
+  <button class="primary" *ngIf="!review && editor" (click)="preview()" [disabled]="busy">Revisar cambios</button>
+  <button class="primary" *ngIf="!result && review && (review.changes.length || review.issues.length)" (click)="confirm()" [disabled]="busy || !review.confirmation || review.issues.length > 0 || (emptying && !emptyConfirmed)">{{data.action==='workbook' && sync ? 'Confirmar reemplazo' : 'Confirmar cambios'}}</button>
+</footer>

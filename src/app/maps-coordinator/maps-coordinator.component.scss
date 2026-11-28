@@ -1,31 +1,27 @@
-.map-shell {
-  position: relative;
+:host{display:block}
+.point-photo,.map-person img { width:28px; height:28px; flex:none; object-fit:cover; border-radius:50%; }
+.map-person { display:flex; align-items:center; gap:.45rem; }
+
+.map-tools { background:white; border:1px solid var(--line); border-radius:14px; padding:12px 16px; gap:12px; }
+.map-tools summary { list-style-position:inside; }
+.map-tools .options { z-index:8; width:min(310px,80vw); max-width:85vw; }
+.map-search { width:100%; padding:8px; border:1px solid var(--line); border-radius:7px; position:sticky; top:0; background:white; }
+.options small { display:block; color:var(--muted); }
+.feed-status { font-size:.78rem; color:var(--muted); }
+:host ::ng-deep .map-hover-card { white-space:normal; min-width:160px; max-width:235px; border-radius:10px; padding:9px 12px; color:#183c33; }
+:host ::ng-deep .map-hover-card strong { font-size:14px; }
+:host ::ng-deep .hito-pin { transform:none; border-radius:50% 50% 50% 0; background:#75421d; font: bold 16px/1 sans-serif; }
+@media(max-width:700px) {
+ .map-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end; }
+ .map-tools details:nth-of-type(2) .options { right:0; }
+ .map-tools select,.map-tools input[type=date] { width:100%; }
 }
 
-.map-status {
-  position: absolute;
-  z-index: 2;
-  top: 16px;
-  left: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-width: 360px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.96);
-  color: #333;
-}
+.map-tools>label { font-size: .76rem; }
+.map-tools select,.map-tools input[type=date],.map-tools summary { min-height:40px; }
+.map-main-search { flex:1 1 17rem; }
+.map-main-search input { width:100%; min-width:0; min-height:40px; border:1px solid var(--line); border-radius:8px; padding:.5rem .7rem; font:inherit; font-size:.85rem; }
+@media(max-width:700px) { .map-main-search { grid-column:1 / -1; } }
 
-.error,
-.stale {
-  color: #b45309;
-}
-
-.info-window h3 {
-  margin: 0 0 8px;
-}
-
-.info-window p {
-  margin: 5px 0;
-}
+.map-summary .panel { max-width: 44rem; padding: 1.5rem; }
+.map-summary .panel p { margin: .75rem 0; }

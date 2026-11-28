@@ -16,6 +16,8 @@ import { Communes } from 'app/models/communes';
   styleUrls: ['./comunnes.component.scss']
 })
 export class ComunnesComponent implements OnInit {
+  loadingDirectory = true;
+  directoryError = false;
 
   displayedColumns: string[] = ["communesName","branchName", "acciones"];
     dataSource = new MatTableDataSource<Communes>();
@@ -84,8 +86,7 @@ export class ComunnesComponent implements OnInit {
   
     editarBranch(row: any) {
       const dialogRef = this.dialog.open(ComunnesModalEditComponent, {
-        width: "1300px",
-        height: "600px",
+        width: "820px", maxWidth: "96vw", maxHeight: "90vh",
         data: row,
       });
   
@@ -97,26 +98,18 @@ export class ComunnesComponent implements OnInit {
       });
     }
   
-    obtenerOficinas() {
-      Swal.fire({
-        title: "Cargando...",
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading();
-          this.comunnesService.ObtenerCommunes().subscribe((respon) => {
-            this.dataSource = new MatTableDataSource(respon);
-            this.dataSource.paginator = this.paginator;
-            this.dataSource.sort = this.sort;
-            Swal.close();
-          });
-        },
-      });
-    }
+  obtenerOficinas() {
+    this.loadingDirectory = true;
+    this.directoryError = false;
+    this.comunnesService.ObtenerCommunes().subscribe({
+      next: rows => { this.dataSource.data = rows || []; this.loadingDirectory = false; },
+      error: () => { this.loadingDirectory = false; this.directoryError = true; }
+    });
+  }
   
     addBranch() {
       const dialogRef = this.dialog.open(ComunnesModalCreateComponent, {
-        width: "1300px",
-        height: "600px",
+        width: "820px", maxWidth: "96vw", maxHeight: "90vh",
       });
   
       dialogRef.afterClosed().subscribe((result) => {

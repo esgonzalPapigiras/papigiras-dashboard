@@ -1,7 +1,5 @@
-<div class="modal-header">
-  <h5 class="modal-title">Ingresar Datos</h5>
-</div>
-<div class="modal-body">
+<header class="task-modal-head"><h2 mat-dialog-title>Editar comuna</h2><button class="iconbtn" type="button" mat-dialog-close aria-label="Cerrar ventana"><i class="mi" aria-hidden="true">close</i></button></header>
+<div class="modal-body agency-form">
   <form #communesForm="ngForm">
     <div class="form-row">
       <div class="form-group col-md-6">
@@ -14,5 +12,5 @@
 </div>
 <div class="modal-footer">
   <button type="button" class="btn btn-secondary" (click)="onCancel()">Cancelar</button>
-  <button type="button" class="btn btn-primary" [disabled]="!communesForm.valid" (click)="onSave()">Guardar</button>
+  <button data-edicion type="button" class="btn btn-primary" [disabled]="!communesForm.valid" (click)="onSave()">Guardar cambios</button>
 </div>

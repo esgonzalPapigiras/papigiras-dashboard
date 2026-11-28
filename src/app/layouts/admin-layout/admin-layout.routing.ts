@@ -21,9 +21,14 @@ import { PassengerComponent } from 'app/passengers/passengers.component';
 import { BusesComponent } from 'app/buses/buses.component';
 
 
+import { CommandComponent } from '../../operations/command.component';
+import { FilesComponent } from '../../operations/files.component';
 export const AdminLayoutRoutes: Routes = [
     
-    { path: 'dashboard', component: DashboardComponent },
+    { path: 'dashboard', component: CommandComponent },
+    { path: 'maps', component: MapsCoordinatorComponent },
+    { path: 'archivos', component: FilesComponent },
+    { path: 'informes', component: DashboardComponent },
     { path: 'coordinator', component: CoordinatorComponent },
     { path: 'tours', component: ToursComponent },
     { path: 'branch', component: BranchComponent },

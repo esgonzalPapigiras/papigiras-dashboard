@@ -1,9 +1,13 @@
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { passengerDirectoryRows } from './passenger-directory';
 import { Component, Inject, OnInit, Optional, ViewChild } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog } from '@angular/material/dialog';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatSort } from '@angular/material/sort';
 import { MatTableDataSource } from '@angular/material/table';
 import { PassengerDTO } from 'app/models/passengerList';
+import { MedicalFileDialogComponent } from './medical-file-dialog.component';
 import { AlumnsService } from 'app/services/alumns.service';
 import { ToursServicesService } from 'app/services/tours-services.service';
 import Swal from 'sweetalert2';
@@ -19,8 +23,9 @@ import { PassengerCreateDialogComponent } from './passenger-create-dialog/passen
   styleUrls: ['./passengers.component.scss']
 })
 export class PassengerComponent implements OnInit {
+  loadingDirectory = true;
+  directoryError = false;
 
-  private readonly passengerTourYear = '2026';
   dataSourceAlumnos = new MatTableDataSource<PassengerDTO>();
   @ViewChild(MatPaginator) paginatorAlumn: MatPaginator;
   @ViewChild(MatSort) sortAlumn: MatSort;
@@ -54,18 +59,14 @@ export class PassengerComponent implements OnInit {
     this.dataSourceAlumnos.sort = this.sortAlumn;
   }
   obtenerTodosPasajeros() {
-    Swal.fire({
-      title: "Cargando todos los pasajeros...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.alumnsService.obtenerPasajeros().subscribe((respon) => {
-          this.dataSourceAlumnos.data = respon.filter(passenger =>
-            String(passenger.codigoGira ?? '').includes(this.passengerTourYear)
-          );
-          Swal.close();
-        });
+    this.loadingDirectory = true;
+    this.directoryError = false;
+    forkJoin({people:this.alumnsService.obtenerPasajeros(), tours:this.girasServices.obtenerGirasFull().pipe(catchError(()=>of([])))}).subscribe({
+      next: ({people,tours}) => {
+        this.dataSourceAlumnos.data = passengerDirectoryRows(people, tours);
+        this.loadingDirectory = false;
       },
+      error: () => { this.loadingDirectory = false; this.directoryError = true; }
     });
   }
   applyFilter(event: Event) {
@@ -83,44 +84,20 @@ export class PassengerComponent implements OnInit {
       }
     });
   }
-  medicalRecord(row: any): void {
-    console.log(row)
-    // Si YA tiene ficha -> descarga
-    if (row.medicalRecord) {
-      Swal.fire({
-        title: 'Buscando el archivo...',
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading();
-          this.girasServices
-            .downloadDocumentMedical(row.passengersUuid, row.passengersId, row.passengersIdentification)
-            .subscribe({
-              next: (response) => {
-                const blob = new Blob([response]);
-                // agrega extensión si corresponde (ej: .pdf)
-                saveAs(blob, `${row.passengersIdentification}.pdf`);
-                Swal.close();
-              },
-              error: (err) => {
-                console.error('Error downloading the file: ', err);
-                Swal.close();
-                Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo descargar la ficha.' });
-              },
-            });
-        },
-      });
-      return;
-    }
+  openMedicalFile(row: PassengerDTO): void {
+    if (row.medicalRecord !== true) return;
+    this.dialog.open(MedicalFileDialogComponent, {
+      data:row, width:'450px', maxWidth:'calc(100vw - 24px)', panelClass:'trip-sheet-dialog'
+    });
+  }
 
-    // Si NO tiene ficha -> abrir modal para crear
-    //console.log(this.data)
+  createMedicalRecord(row: PassengerDTO): void {
     const dialogRef = this.dialog.open(MedicalRecordDialogComponent, {
       width: '760px',
       disableClose: true,
       data: {
-        idTour: row.passengersUuid,                // viene de tu componente padre
-        idPassenger: row.passengersId,       // del registro
-        // Si quieres prefijar nombres/apellidos/curso/colegio desde row, puedes pasarlos aquí:
+        idTour: row.passengersUuid,
+        idPassenger: row.passengersId,
         nombres: row.passengersNames,
         apellidos: `${row.passengersFatherLastName ?? ''} ${row.passengersMotherLastName ?? ''}`.trim(),
         RUT: row.passengersIdentification,
@@ -131,9 +108,7 @@ export class PassengerComponent implements OnInit {
 
     dialogRef.afterClosed().subscribe((createdOk: boolean) => {
       if (createdOk) {
-        // marca visualmente que ya tiene ficha (opcional refrescar desde backend)
-        row.medicalRecord = true;
-        Swal.fire({ icon: 'success', title: 'Ficha creada', text: 'Se guardó la ficha médica.' });
+        this.obtenerTodosPasajeros();
       }
     });
   }
@@ -150,17 +125,12 @@ export class PassengerComponent implements OnInit {
     });
   }
   eliminarPasajero(row: any) {
-    console.log(row)
+
     const nombre = row.passengersNames || row.namePassengersAttorney || '';
     const identificacion = row.passengersIdentification || '';
     Swal.fire({
       title: '¿Eliminar pasajero?',
-      html: `
-        <div style="text-align:left">
-          <div><strong>Nombre:</strong> ${nombre}</div>
-          <div><strong>Identificación:</strong> ${identificacion}</div>
-        </div>
-      `,
+      text: `${nombre} · ${identificacion}`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Sí, eliminar',
@@ -223,7 +193,7 @@ export class PassengerComponent implements OnInit {
         next: (response) => {
           Swal.close();
           if (response.code === '0') {
-            Swal.fire('Éxito', 'Buses cargados correctamente', 'success');
+            Swal.fire('Éxito', 'Pasajeros cargados correctamente', 'success');
             this.obtenerTodosPasajeros();
           } else {
             Swal.fire('Error', response.response, 'error');
