@@ -1,123 +1,70 @@
 import { Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { MatTableDataSource } from '@angular/material/table';
-import { Coordinator } from 'app/models/coordinator';
-import { TourCoordinatorAssignment } from 'app/models/tourCoordinatorAssignment';
-import { CoordinatorService } from 'app/services/coordinator.service';
-import { ToursServicesService } from 'app/services/tours-services.service';
-import { forkJoin } from 'rxjs';
-import Swal from 'sweetalert2';
+import { firstValueFrom } from 'rxjs';
+import { clean, initials } from '../../operations/season';
+import { Coordinator } from '../../models/coordinator';
+import { TourCoordinatorAssignment } from '../../models/tourCoordinatorAssignment';
+import { CoordinatorService } from '../../services/coordinator.service';
+import { ToursServicesService } from '../../services/tours-services.service';
+import { TripTask, TripTaskState } from '../trip-sheet';
 
-@Component({
-  selector: 'app-tour-add-coordinator-modal',
-  templateUrl: './tour-add-coordinator-modal.component.html',
-  styleUrls: ['./tour-add-coordinator-modal.component.scss']
-})
+import { DirectoryPortraits } from '../../operations/directory-portraits';
+import { CoordinatorThumbnails } from '../../operations/coordinator-thumbnails';
+
+@Component({providers:[DirectoryPortraits, CoordinatorThumbnails], selector:'app-tour-add-coordinator-modal',templateUrl:'./tour-add-coordinator-modal.component.html'})
 export class TourAddCoordinatorModalComponent implements OnInit {
-  coordinators: Coordinator[] = [];
-  assignments: TourCoordinatorAssignment[] = [];
-  selectedCoordinatorIds: number[] = [];
-  searchTerm = '';
-  isLoading = false;
-  isSaving = false;
-
-  displayedColumnsCoords: string[] = ['name', 'rut', 'phone', 'acciones'];
-  dataSourceCoords = new MatTableDataSource<Coordinator>([]);
-
-  constructor(
-    private coordinatorService: CoordinatorService,
-    private tourService: ToursServicesService,
-    public dialogRef: MatDialogRef<TourAddCoordinatorModalComponent>,
-    @Inject(MAT_DIALOG_DATA) public tourId: number
-  ) { }
-
-  ngOnInit(): void {
-    this.loadData();
+  state = new TripTaskState(this.ref);
+  fleet: Coordinator[] = [];
+  assigned: TourCoordinatorAssignment[] = [];
+  selected: number[] = [];
+  query = '';
+  loading = true;
+  failed = false;
+  confirmEmpty = false;
+  initials = initials;
+  constructor(public thumbnails: CoordinatorThumbnails, private directory: CoordinatorService, private tours: ToursServicesService, public ref: MatDialogRef<TourAddCoordinatorModalComponent>,
+    @Inject(MAT_DIALOG_DATA) public task: TripTask) {}
+  ngOnInit() { this.load(); }
+  get id() { return this.task.record.tourSalesId; }
+  async load() {
+    this.loading = true; this.failed = false;
+    try {
+      const [team, list] = await Promise.all([firstValueFrom(this.tours.getTourCoordinators(this.id)),
+        this.state.readOnly ? Promise.resolve([]) : firstValueFrom(this.directory.obtenerCoordinadores())]);
+      this.assigned = team.filter(row => row.active !== false); this.fleet = list; this.selected = this.assigned.map(a => a.coordinatorId);
+      if (!this.state.readOnly) this.thumbnails.setDirectory(list);
+      this.refreshPhotos();
+    } catch { this.failed = true; }
+    finally { this.loading = false; }
   }
-
-  loadData(): void {
-    this.isLoading = true;
-    forkJoin({
-      coordinators: this.coordinatorService.obtenerCoordinadores(),
-      assignments: this.tourService.getTourCoordinators(this.tourId)
-    }).subscribe({
-      next: ({ coordinators, assignments }) => {
-        this.coordinators = coordinators || [];
-        this.assignments = assignments || [];
-        this.selectedCoordinatorIds = this.assignments.map(a => a.coordinatorId);
-        this.updateTable();
-        this.isLoading = false;
-      },
-      error: (err) => {
-        console.error('Error loading tour coordinators', err);
-        this.isLoading = false;
-        Swal.fire({
-          icon: 'error',
-          title: 'Error',
-          text: 'No se pudieron cargar los coordinadores de la gira.'
-        });
-      }
-    });
+  refreshPhotos() { this.thumbnails.show(this.selected, undefined, this.assigned); }
+  resetSelection() { this.selected = this.assignedIds; this.confirmEmpty = false; this.refreshPhotos(); }
+  get assignedIds() { return this.assigned.map(a => a.coordinatorId); }
+  get changed() {
+    return this.selected.length !== this.assigned.length || this.assigned.some(row => !this.selected.includes(row.coordinatorId));
   }
-
-  get selectedCoordinatorsText(): string {
-    const selected = this.getSelectedCoordinators();
-    return selected.length
-      ? selected.map(c => `${c.coordinatorName} ${c.coordinatorLastname}`).join(', ')
-      : 'Selecciona coordinadores';
+  name(id: number) {
+    const row = this.assigned.find(a => a.coordinatorId === id);
+    const person = this.fleet.find(c => c.coordinatorId === id);
+    return (person ? [person.coordinatorName,person.coordinatorLastname] : [row?.name,row?.lastname]).filter(Boolean).join(' ') || 'Nombre por verificar';
   }
-
-  filteredCoordinators(): Coordinator[] {
-    const term = this.searchTerm.trim().toLowerCase();
-    if (!term) return this.coordinators;
-
-    return this.coordinators.filter(coordinator =>
-      `${coordinator.coordinatorName} ${coordinator.coordinatorLastname} ${coordinator.coordinatorRut}`
-        .toLowerCase()
-        .includes(term)
-    );
+  get choices() { const term = clean(this.query.trim()); return this.fleet.filter(c =>
+    clean([c.coordinatorName,c.coordinatorLastname,c.coordinatorRut].join(' ')).includes(term)); }
+  toggle(id:number) {
+    if (this.state.readOnly || this.state.busy) return;
+    this.selected = this.selected.includes(id) ? this.selected.filter(item => item !== id) : [...this.selected,id];
+    this.refreshPhotos();
+    this.confirmEmpty = false; this.state.error = this.state.notice = '';
   }
-
-  selectionChanged(): void {
-    this.updateTable();
-  }
-
-  removeCoordinator(coordinatorId: number): void {
-    this.selectedCoordinatorIds = this.selectedCoordinatorIds.filter(id => id !== coordinatorId);
-    this.updateTable();
-  }
-
-  saveCoordinators(): void {
-    this.isSaving = true;
-    this.tourService.updateTourCoordinators(this.tourId, this.selectedCoordinatorIds).subscribe({
-      next: assignments => {
-        this.isSaving = false;
-        Swal.fire({
-          icon: 'success',
-          title: 'Coordinadores guardados',
-          text: assignments.length
-            ? `Se guardaron ${assignments.length} coordinador(es) para la gira.`
-            : 'La gira quedó sin coordinadores asignados.'
-        }).then(() => this.dialogRef.close(assignments));
-      },
-      error: (err) => {
-        console.error('Error saving tour coordinators', err);
-        this.isSaving = false;
-        Swal.fire({
-          icon: 'error',
-          title: 'Error',
-          text: err?.error?.message || 'No se pudieron guardar los coordinadores.'
-        });
-      }
-    });
-  }
-
-  private getSelectedCoordinators(): Coordinator[] {
-    const selectedIds = new Set(this.selectedCoordinatorIds);
-    return this.coordinators.filter(c => selectedIds.has(c.coordinatorId));
-  }
-
-  private updateTable(): void {
-    this.dataSourceCoords.data = this.getSelectedCoordinators();
+  async save() {
+    if (!this.changed || this.failed || this.loading) return;
+    if (!this.selected.length && !this.confirmEmpty) { this.confirmEmpty = true; return; }
+    const ids = this.selected.slice();
+    const ok = await this.state.save(() => firstValueFrom(this.tours.updateTourCoordinators(this.id, ids)), async () => {
+      const team = (await firstValueFrom(this.tours.getTourCoordinators(this.id))).filter(a => a.active !== false);
+      this.assigned = team;
+      return ids.length === team.length && team.every(row => ids.includes(row.coordinatorId));
+    }, 'Equipo guardado en esta gira.');
+    if (ok) this.confirmEmpty = false;
   }
 }

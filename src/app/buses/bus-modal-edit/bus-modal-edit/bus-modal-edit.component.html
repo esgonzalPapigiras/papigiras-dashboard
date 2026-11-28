@@ -1,42 +1,40 @@
-<div class="modal-header">
-  <h5 class="modal-title">Editar Bus</h5>
-</div>
+<header class="task-modal-head"><h2 mat-dialog-title>Editar bus</h2><button class="iconbtn" type="button" mat-dialog-close aria-label="Cerrar ventana"><i class="mi" aria-hidden="true">close</i></button></header>
 
-<div class="modal-body" *ngIf="bus">
+<div class="modal-body agency-form" *ngIf="bus">
   <form>
 
     <div class="form-row">
       <div class="form-group col-md-6">
-        <label>Patente</label>
-        <input type="text" class="form-control" [(ngModel)]="bus.patente" name="patente">
+        <label for="pilo-patente">Patente</label>
+        <input id="pilo-patente" type="text" class="form-control" [(ngModel)]="bus.patente" name="patente">
       </div>
 
       <div class="form-group col-md-6">
-        <label>Marca</label>
-        <input type="text" class="form-control" [(ngModel)]="bus.marca" name="marca">
+        <label for="pilo-marca">Marca</label>
+        <input id="pilo-marca" type="text" class="form-control" [(ngModel)]="bus.marca" name="marca">
       </div>
     </div>
 
     <div class="form-row">
       <div class="form-group col-md-6">
-        <label>Modelo</label>
-        <input type="text" class="form-control" [(ngModel)]="bus.modelo" name="modelo">
+        <label for="pilo-modelo">Modelo</label>
+        <input id="pilo-modelo" type="text" class="form-control" [(ngModel)]="bus.modelo" name="modelo">
       </div>
 
       <div class="form-group col-md-6">
-        <label>Año</label>
-        <input type="number" class="form-control" [(ngModel)]="bus.anoBus" name="anoBus">
+        <label for="pilo-anoBus">Año</label>
+        <input id="pilo-anoBus" type="number" class="form-control" [(ngModel)]="bus.anoBus" name="anoBus">
       </div>
     </div>
 
     <div class="form-row">
       <div class="form-group col-md-6">
-        <label>Empresa</label>
-        <input type="text" class="form-control" [(ngModel)]="bus.empresa" name="empresa">
+        <label for="pilo-empresa">Empresa</label>
+        <input id="pilo-empresa" type="text" class="form-control" [(ngModel)]="bus.empresa" name="empresa">
       </div>
 
     </div>
 
-    <button type="button" class="btn btn-primary" (click)="onSave()">Guardar</button>
+    <button data-edicion type="button" class="btn btn-primary" (click)="onSave()">Guardar cambios</button>
   </form>
 </div>

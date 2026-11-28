@@ -25,24 +25,8 @@ export class ComunnesModalEditComponent implements OnInit {
       @Inject(MAT_DIALOG_DATA) public data: any,
       private branchService:BranchService) { }
 
-  ngOnInit(): void {
-    this.obtenercomunaUpdate();
-  }
-
-  obtenercomunaUpdate(){
-    
-    Swal.fire({
-          title: "Cargando...",
-          allowOutsideClick: false,
-          didOpen: () => {
-            Swal.showLoading();
-            if (this.data) {
-              this.comuna = this.data;
-            }
-                
-            Swal.close();
-          },
-        });
+  ngOnInit() {
+    this.comuna = { ...this.data };
   }
 
   onSave() {

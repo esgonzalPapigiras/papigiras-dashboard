@@ -105,11 +105,11 @@
                 <input matInput formControlName="dosis" />
             </mat-form-field>
 
-            <button mat-stroked-button color="warn" (click)="removeMedicamento(i)" *ngIf="medicamentosFA.length > 1">
+            <button data-edicion mat-stroked-button color="warn" (click)="removeMedicamento(i)" *ngIf="medicamentosFA.length > 1">
                 Quitar
             </button>
         </div>
-        <button mat-stroked-button (click)="addMedicamento()" *ngIf="form.get('tomaMedicamentos')?.value">Agregar
+        <button data-edicion mat-stroked-button (click)="addMedicamento()" *ngIf="form.get('tomaMedicamentos')?.value">Agregar
             medicamento</button>
     </div>
 
@@ -135,7 +135,7 @@
 
 <mat-dialog-actions align="end">
     <button mat-button (click)="cancel()">Cancelar</button>
-    <button mat-flat-button color="primary" (click)="save()">Guardar</button>
+    <button data-edicion mat-flat-button color="primary" (click)="save()">Guardar</button>
 </mat-dialog-actions>
 
 <style>

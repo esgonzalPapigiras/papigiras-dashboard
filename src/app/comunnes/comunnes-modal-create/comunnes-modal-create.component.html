@@ -1,7 +1,5 @@
-<div class="modal-header">
-  <h5 class="modal-title">Ingresar Datos</h5>
-</div>
-<div class="modal-body">
+<header class="task-modal-head"><h2 mat-dialog-title>Nueva comuna</h2><button class="iconbtn" type="button" mat-dialog-close aria-label="Cerrar ventana"><i class="mi" aria-hidden="true">close</i></button></header>
+<div class="modal-body agency-form">
   <form #comunnesForm="ngForm">
     <div class="form-row">
       <div class="form-group col-md-6">
@@ -11,7 +9,7 @@
       </div>
 
       <div class="form-group col-md-6">
-        <label for="coordinatorOficina">Oficina</label>
+        <label for="office">Oficina</label>
         <select class="form-control" id="office" [(ngModel)]="newComunnes.office" name="office" required>
           <!-- Usamos 'branch' para obtener las oficinas -->
           <option *ngFor="let office of branch" [ngValue]="office">{{ office.branchName }}</option>
@@ -22,5 +20,5 @@
 </div>
 <div class="modal-footer">
   <button type="button" class="btn btn-secondary" (click)="onCancel()">Cancelar</button>
-  <button type="button" class="btn btn-primary" [disabled]="!comunnesForm.valid" (click)="onSave()">Guardar</button>
+  <button data-edicion type="button" class="btn btn-primary" [disabled]="!comunnesForm.valid" (click)="onSave()">Crear</button>
 </div>

@@ -1,0 +1,17 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs'), ts = require('typescript'), path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../src/app/file-index/file-index.model.ts'),'utf8');
+const code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+const api={}; new Function('exports',code)(api);
+const base={id:1,code:'GIR-UNO',school:'Colegio Ensayo',destination:'Pucón',course:'3B',season:'2026',departure:'05/11/2026',coordinators:['Equipo Álamo','Equipo Dos'],vouchers:0,documents:2,photos:7};
+const records=api.folderRows([base,{...base,id:2,code:'GIR-DOS',course:'4A',departure:'2026-11-06T03:00:00Z',coordinators:[]},{...base,id:3,school:'Otra escuela',season:null,departure:'2026-02-29',photos:0}]);
+const find=f=>api.matchingTours(records,{...api.blankFilters(),...f}).map(x=>x.id);
+assert.deepEqual(find({destination:'PUCON',school:'ensayo',code:'-u',departure:'2026-11-05',coordinator:'alamo'}),[1]);
+assert.deepEqual(find({coordinator:'sin coordinador',query:'4a'}),[2]);
+assert.deepEqual(find({school:'ensayo',coordinator:'alamo',departure:'2026-11-06'}),[]);
+assert.deepEqual(find({query:'05/11/2026'}),[1]);
+assert.equal(records[1].departure,'2026-11-06');assert.equal(records[2].season,'Sin temporada');
+assert.equal(api.departureLabel(records[0].departure),'05/11/2026'); assert.equal(api.departureLabel(records[2].departure),'Sin fecha');
+for (const field of ['photos','documents','vouchers']) for(const invalid of [undefined,null,-1,1.8]) assert.throws(()=>api.folderRows([{...base,[field]:invalid}]));
+assert.throws(()=>api.folderRows([base,base]));assert.throws(()=>api.folderRows([{...base,coordinators:null}]));
+console.log('PASS modelo: combinación, texto y acentos, múltiples coordinadores, fecha local/ISO, campos ausentes y contadores desconocidos.');

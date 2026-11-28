@@ -1,0 +1,73 @@
+@import '../passengers/passenger-role';
+
+:host { display:block; }
+.directory-tools,.dir-index header,.dir-index footer { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; }
+.directory-tools { margin:.5rem 0 1.15rem; }
+.directory-tools .search { flex:1 1 12rem; max-width:34rem; }
+.directory-tools .search input { width:100%; }
+.filter-toggle[aria-expanded=true] { background:#e6f2eb; border-color:#a9cabb; color:var(--pine); }
+.filter-count { padding:.03rem .4rem; min-width:1.3rem; border-radius:8px; background:#d8eae0; color:#194c3d; font-variant-numeric:tabular-nums; }
+.filter-clear { min-height:40px; padding:.35rem .45rem; }
+.directory-filters {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));
+  gap:.65rem .85rem; padding:.85rem 1rem 1rem; margin:-.4rem 0 1.15rem;
+  background:#fbfdfb; border:1px solid var(--line); border-radius:14px;
+}
+.directory-filters[hidden] { display:none; }
+.filter-field { display:grid; min-width:0; gap:.25rem; margin:0; font:550 .76rem/1.4 InterPilo,sans-serif; color:var(--muted); }
+.filter-control { position:relative; min-width:0; color:var(--ink); }
+.filter-control select {
+  display:block; width:100%; min-width:0; min-height:42px; padding:.45rem 1.85rem .45rem .65rem;
+  appearance:none; background:white; border:1px solid #c6d4cb; border-radius:8px;
+  font:500 .83rem/1.35 InterPilo,sans-serif; color:inherit; text-overflow:ellipsis; cursor:pointer;
+}
+.filter-control.applied select { border-color:#76a78f; color:#194c3d; }
+.filter-control .mi { position:absolute; right:.5rem; top:50%; transform:translateY(-50%); pointer-events:none; font-size:17px; color:#4e6b5d; }
+.filter-control select:focus-visible,.filter-toggle:focus-visible,.filter-clear:focus-visible { outline:2px solid var(--pine); outline-offset:2px; }
+@media(min-width:1280px) { .directory-filters { grid-template-columns:minmax(0,1.4fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,.85fr) minmax(0,.9fr) minmax(0,1.2fr); } }
+@media(max-width:760px) { .mobile-detail .directory-filters { display:none; } }
+@media(max-width:480px) {
+  .directory-tools.with-filters .dir-select select { max-width:6rem; }
+  .directory-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .filter-field:nth-child(-n+2) { grid-column:1/-1; }
+  .filter-control select { min-height:44px; }
+}
+.dir-select,.direction { display:inline-flex; align-items:center; gap:.35rem; margin:0; background:white; border:1px solid var(--line); border-radius:11px; min-height:42px; padding:.35rem .6rem; }
+.dir-select span { font-size:.75rem; color:var(--muted); }
+.dir-select select { background:transparent; color:var(--ink); font:600 .8rem InterPilo,sans-serif; max-width:11rem; border:0; }
+.direction { color:var(--pine); justify-content:center; min-width:40px; }
+.dir-columns { display:grid; grid-template-columns:minmax(235px,.87fr) minmax(0,1.35fr); gap:1.15rem; align-items:start; }
+.dir-index { overflow:hidden; }
+.dir-index header,.dir-index footer { padding:1rem 1.15rem; justify-content:space-between; }
+.dir-index h2 { font:600 1.35rem Manjari,sans-serif; margin:0; }
+.dir-index header span { font-size:.83rem; font-weight:650; background:#edf2ee; padding:.15rem .5rem; border-radius:8px; }
+.dir-index footer { border-top:1px solid var(--line); color:var(--muted); }
+.dir-row { width:100%; display:flex; align-items:center; text-align:left; padding:.78rem 1rem; gap:.7rem; background:white; border:0; border-top:1px solid #e9eeea; color:var(--ink); }
+.dir-row.chosen { background:#e6f2eb; box-shadow:inset 3px 0 #27775f; }
+.dir-row:hover { background:#f0f6f1; }
+.dir-item.with-actions { border-top:1px solid #e9eeea; }
+.dir-item.with-actions.chosen { background:#e6f2eb; box-shadow:inset 3px 0 #27775f; }
+.dir-item.with-actions .dir-row { border:0; background:transparent; box-shadow:none; padding-bottom:.15rem; }
+.dir-item.with-actions .dir-row:hover .record-name b { color:var(--pine); text-decoration:underline; }
+.dir-row-actions { padding:0 1rem .6rem calc(1rem + 36px + .7rem); }
+.record-icon,.record-emblem { display:grid; place-items:center; flex-shrink:0; border-radius:11px; width:36px; height:36px; background:#dcece2; color:#26604e; }
+.record-icon.person { border-radius:50%; font:650 .78rem InterPilo,sans-serif; }
+.record-name { display:grid; gap:.12rem; min-width:0; }
+.record-title { display:flex; flex-wrap:wrap; align-items:center; gap:.2rem .5rem; }
+.record-name b { font-size:.9rem; overflow-wrap:anywhere; }
+.record-name small { color:var(--muted); font-size:.78rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.arrow { margin-left:auto; color:#62796b; font-size:17px; }
+.record-detail { overflow:hidden; }
+.record-detail header { display:flex; align-items:center; gap:.9rem; padding:1.45rem; background:#e5efe7; border-bottom:1px solid #d6e3d9; }
+.record-emblem { width:46px; height:46px; border-radius:15px; background:#fcfefc; }
+.record-emblem i { font-size:25px; }
+.record-emblem.portrait { border-radius:50%; }
+.record-icon img,.record-emblem img { display:block; width:100%; height:100%; border-radius:inherit; object-fit:cover; }
+.record-detail header small { color:#486352; font-size:.78rem; }
+.record-detail h2 { margin:.2rem 0 0; font:600 clamp(1.5rem,2.4vw,2.1rem)/1.13 Manjari,sans-serif; overflow-wrap:anywhere; }
+.record-detail dl { margin:0; padding:0 1.4rem; }
+.record-detail dl div { display:grid; grid-template-columns:minmax(6rem,.68fr) minmax(0,1.32fr); align-items:baseline; gap:.8rem; padding:.8rem 0; border-bottom:1px solid var(--line); }
+.record-detail dt { color:var(--muted); font-size:.82rem; font-weight:500; } .record-detail dd { margin:0; font-size:.9rem; font-weight:550; overflow-wrap:anywhere; }
+.record-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; padding:1.05rem 1.4rem 1.25rem; }
+.mobile-back { display:none; }
+@media(max-width:760px) { .dir-columns { grid-template-columns:minmax(0,1fr); } .directory:not(.mobile-detail) .record-detail,.mobile-detail .dir-index,.mobile-detail .directory-tools { display:none; } .mobile-back { display:inline-flex; margin:.8rem 1rem; } .directory-tools .search { flex-basis:100%; max-width:none; } .dir-select { max-width:100%; } }

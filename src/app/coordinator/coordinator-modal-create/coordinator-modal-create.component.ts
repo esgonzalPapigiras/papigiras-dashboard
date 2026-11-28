@@ -1,18 +1,14 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Component, OnInit } from '@angular/core';
+import { Component } from '@angular/core';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
-import { Branch } from 'app/models/branch';
-import { Coordinator } from 'app/models/coordinator';
-import { BranchService } from 'app/services/branch.service';
 import { CoordinatorService } from 'app/services/coordinator.service';
-import Swal from 'sweetalert2';
 
 @Component({
   selector: 'app-coordinator-modal-create',
   templateUrl: './coordinator-modal-create.component.html',
   styleUrls: ['./coordinator-modal-create.component.scss']
 })
-export class CoordinatorModalCreateComponent implements OnInit {
+export class CoordinatorModalCreateComponent {
 
   coordinator = {
     rut: '',
@@ -34,33 +30,11 @@ export class CoordinatorModalCreateComponent implements OnInit {
   };
 
   sexOptions = ['Masculino', 'Femenino', 'Otro'];
-  branch : Branch[];
 
   constructor(private _liveAnnouncer: LiveAnnouncer,
       public dialog: MatDialog,
       private coordinatorServices: CoordinatorService,
-      private branchService:BranchService,
       public dialogRef: MatDialogRef<CoordinatorModalCreateComponent>) { }
-
-  ngOnInit(): void {
-    this.obtenerOficina();
-  }
-
-   obtenerOficina() {
-      Swal.fire({
-        title: "Cargando...",
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading();
-          this.branchService
-            .obtenerOficinas()
-            .subscribe((respon) => {
-              this.branch = respon;
-              Swal.close();
-            });
-        },
-      });
-    }
 
   onSave(): void {
     
@@ -87,12 +61,10 @@ export class CoordinatorModalCreateComponent implements OnInit {
     
     this.coordinatorServices.coordinatorCreate(coordinatorObj).subscribe({
       next: () => {
-        // Llamamos al método que refresca la lista de oficinas
         // Cerramos el modal indicando éxito (true)
         this.dialogRef.close(true);
       },
-      error: (err) => {
-        console.error('Error al guardar la oficina:', err);
+      error: () => {
         // Puedes optar por cerrar el modal con false o mostrar un mensaje de error sin cerrarlo
         this.dialogRef.close(false);
       }

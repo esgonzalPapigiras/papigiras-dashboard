@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Activities } from 'app/models/activities';
@@ -11,7 +12,7 @@ import { Observable } from 'rxjs';
 })
 export class ActivitiesService {
 
-  url = 'https://stingray-app-9tqd9-djh6d.ondigitalocean.app';
+  url = environment.apiUrl;
   //url = 'http://localhost:8084';
   constructor(private http: HttpClient) { }
 
@@ -37,7 +38,7 @@ export class ActivitiesService {
   public activitiesCreate(coordinator: Activities): Observable<any> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
     return this.http.post(this.url.concat('/api/activities/web/create'), JSON.stringify(coordinator), { headers });
   }
@@ -46,7 +47,7 @@ export class ActivitiesService {
     const params = new HttpParams().set('id', id.toString());
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
 
     return this.http.post(this.url.concat('/api/activities/web/update'), JSON.stringify(coordinator), { headers, params });

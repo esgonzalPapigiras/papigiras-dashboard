@@ -20,6 +20,8 @@ import { saveAs } from 'file-saver';
   styleUrls: ['./programs.component.scss']
 })
 export class ProgramsComponent implements OnInit {
+  loadingDirectory = true;
+  directoryError = false;
 
   displayedColumns: string[] = ["toursName", "longName", "descripcion", "acciones"];
   dataSource = new MatTableDataSource<Program>();
@@ -84,55 +86,43 @@ export class ProgramsComponent implements OnInit {
 
   editarBranch(row: any) {
     const dialogRef = this.dialog.open(ProgramsModalEditComponent, {
-      width: "1300px",
-      height: "600px",
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
       data: row,
     });
 
-    dialogRef.afterClosed().subscribe({});
+    dialogRef.afterClosed().subscribe(() => this.obtenerSuppliers());
   }
 
   addActivities(row: any) {
     const dialogRef = this.dialog.open(ProgramsModalAddActivitiesComponent, {
-      width: "1300px",
-      height: "750px",
+      width: "36rem", maxWidth: "calc(100vw - 20px)", maxHeight:"calc(100vh - 24px)", panelClass:"trip-sheet-dialog", autoFocus:false, ariaLabel:"Actividades del programa",
       data: row,
     });
 
-    dialogRef.afterClosed().subscribe({});
+    dialogRef.afterClosed().subscribe(() => this.obtenerSuppliers());
   }
 
   listActivities(row: any) {
     const dialogRef = this.dialog.open(ProgramsModalListActivitiesComponent, {
-      width: "1300px",
-      height: "600px",
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
       data: row,
     });
 
-    dialogRef.afterClosed().subscribe({});
+    dialogRef.afterClosed().subscribe(() => this.obtenerSuppliers());
   }
 
   obtenerSuppliers() {
-    Swal.fire({
-      title: "Cargando...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.programService.obtenerProgram().subscribe((respon) => {
-          console.log(respon)
-          this.dataSource = new MatTableDataSource(respon);
-          this.dataSource.paginator = this.paginator;
-          this.dataSource.sort = this.sort;
-          Swal.close();
-        });
-      },
+    this.loadingDirectory = true;
+    this.directoryError = false;
+    this.programService.obtenerProgram().subscribe({
+      next: rows => { this.dataSource.data = rows || []; this.loadingDirectory = false; },
+      error: () => { this.loadingDirectory = false; this.directoryError = true; }
     });
   }
 
   addBranch() {
     const dialogRef = this.dialog.open(ProgramsModalCreateComponent, {
-      width: "1300px",
-      height: "600px",
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
     });
 
     dialogRef.afterClosed().subscribe((result) => {
@@ -174,7 +164,7 @@ export class ProgramsComponent implements OnInit {
         didOpen: () => {
           Swal.showLoading();
           this.programService.uploadFile(file).subscribe(response => {
-            console.log('response.status');
+
             if (response.code === "0") {
               this.showSuccessDialog();
               this.obtenerSuppliers();
@@ -182,7 +172,7 @@ export class ProgramsComponent implements OnInit {
               this.showSuccessDialogError();
             }
           }, error => {
-            console.log(error);
+
             // Maneja cualquier error durante la carga
             Swal.fire({
               icon: "error",

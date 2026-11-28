@@ -1,1 +1,8 @@
-<p>tour-add-hotel-modal works!</p>
+<app-trip-sheet title="Alojamiento" icon="hotel" [task]="task" [state]="state">
+  <ng-container *ngIf="state.readOnly; else editor"><h3 class="ts-label">Hotel de la gira</h3><p [class.ts-empty]="!saved">{{saved || 'Sin alojamiento registrado.'}}</p></ng-container>
+  <ng-template #editor><form class="ts-form" id="trip-hotel-form" (ngSubmit)="save()">
+    <label class="ts-wide">Nombre del hotel<input name="hotel" maxlength="200" placeholder="Escribe el nombre del alojamiento" [(ngModel)]="name" (ngModelChange)="confirmRemoval=false" [disabled]="state.busy"></label>
+    <label *ngIf="saved && !name.trim()" class="ts-check"><input type="checkbox" name="confirmar" [(ngModel)]="confirmRemoval" [disabled]="state.busy">Quitar el alojamiento de esta gira</label>
+  </form></ng-template>
+  <div sheetActions><button class="ts-primary" form="trip-hotel-form" type="submit" [disabled]="state.busy || saved===name.trim() || (!name.trim() && !confirmRemoval)">{{state.busy?'Guardando…':'Guardar alojamiento'}}</button></div>
+</app-trip-sheet>

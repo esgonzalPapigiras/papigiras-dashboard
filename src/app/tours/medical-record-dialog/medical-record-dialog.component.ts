@@ -131,7 +131,7 @@ export class MedicalRecordDialogComponent {
       tieneIsapre: raw.cobertura === 'ISAPRE',
       isapre: raw.cobertura === 'ISAPRE' ? raw.isapreNombre : '',
     };
-    console.log(payload)
+
     Swal.fire({ title: 'Guardando ficha...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
     this.girasService.createMedicalRecord(payload).subscribe({
       next: () => {

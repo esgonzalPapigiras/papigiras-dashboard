@@ -22,26 +22,8 @@ export class SuppliersModalEditComponent implements OnInit {
     @Inject(MAT_DIALOG_DATA) public data: any,
   ) { }
 
-  ngOnInit(): void {
-    this.obtenercomunaUpdate();
-
-  }
-
-
-  obtenercomunaUpdate() {
-
-    Swal.fire({
-      title: "Cargando...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        if (this.data) {
-          this.suppliers = this.data;
-        }
-
-        Swal.close();
-      },
-    });
+  ngOnInit() {
+    this.suppliers = { ...this.data };
   }
 
   onSave() {
@@ -51,7 +33,7 @@ export class SuppliersModalEditComponent implements OnInit {
       allowOutsideClick: false,
       didOpen: () => {
         Swal.showLoading();
-        console.log(this.suppliers)
+
         this.supplierService.suppliersUpdate(this.suppliers, this.data.suppliers_id).subscribe(
           (response) => {
             Swal.close();

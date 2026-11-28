@@ -1,108 +1,29 @@
-<div class="main-content" style="width: 100%; padding: 20px">
-    <div class="container-fluid" style="width: 100%; padding: 20px">
-        <div class="row">
-            <div class="col-md-12" style="width: 100%; padding: 20px">
-                <div class="button-container"
-                    style="display: flex;gap: 15px;justify-content: start;margin-bottom: 10px;">
-                    <button mat-raised-button color="primary" (click)="addPassenger()" >
-                        Agregar Pasajero
-                    </button>
-                    <button mat-raised-button color="primary" (click)="triggerFileInput()">
-                        Carga Masiva de Pasajeros
-                    </button>
-                    <!-- Input file oculto -->
-                    <input #fileInput type="file" (change)="onFileSelected($event)" accept=".xlsx,.xls"
-                        style="display: none" />
-                    <button mat-raised-button color="warning" (click)="downloadTemplatePassenger()">
-                        Descargar plantilla Pasajeros
-                    </button>
-                    <button mat-raised-button color="warning" (click)="downloadPassengers()">
-                        Descargar Pasajeros
-                    </button>
-                </div>
-                <div class="card">
-                    <div class="card-header card-header-danger">
-                        <h4 class="card-title">Mantenedor Pasajeros</h4>
-                    </div>
-                    <div class="card-body">
-                        <mat-form-field appearance="outline" style="width: 100%; margin-bottom: 10px;">
-                            <mat-label>Buscar pasajero</mat-label>
-                            <input matInput (keyup)="applyFilter($event)"
-                                placeholder="Filtra por nombre, rut, email..." />
-                        </mat-form-field>
-                        <table mat-table [dataSource]="dataSourceAlumnos" matSort class="mat-elevation-z8" style="width: 100%;">
-                            <ng-container matColumnDef="codigoGira">
-                                <th mat-header-cell *matHeaderCellDef mat-sort-header class="table-cell">Código de Gira
-                                </th>
-                                <td mat-cell *matCellDef="let element" class="table-cell" style="padding-right:16px;"
-                                    matTooltip="Colegio: {{element.collegeName}}| Comuna: {{element.communeName}}| Curso: {{element.passengersCourse}}"
-                                    matTooltipPosition="above">
-                                    {{element.codigoGira}}</td>
-                            </ng-container>
-                            <ng-container matColumnDef="passengersIdentification">
-                                <th mat-header-cell *matHeaderCellDef mat-sort-header class="table-cell">Rut</th>
-                                <td mat-cell *matCellDef="let element" class="table-cell" style="padding-right:16px;">
-                                    {{element.passengersIdentification}}</td>
-                            </ng-container>
-                            <ng-container matColumnDef="passengersNames">
-                                <th mat-header-cell *matHeaderCellDef mat-sort-header class="table-cell">Nombre</th>
-                                <td mat-cell *matCellDef="let element" class="table-cell">
-                                    {{element.passengersNames}}</td>
-                            </ng-container>
-                            <ng-container matColumnDef="passengersFatherLastName">
-                                <th mat-header-cell *matHeaderCellDef mat-sort-header class="table-cell">Apellidos</th>
-                                <td mat-cell *matCellDef="let element">
-                                    {{ element.passengersFatherLastName }} {{ element.passengersMotherLastName }}
-                                </td>
-                            </ng-container>
-                            <ng-container matColumnDef="passengersBirthDate">
-                                <th mat-header-cell *matHeaderCellDef mat-sort-header class="table-cell">Nacimiento</th>
-                                <td mat-cell *matCellDef="let element" class="table-cell" style="padding-right:16px;">
-                                    {{element.passengersBirthDate}}</td>
-                            </ng-container>
-                            <ng-container matColumnDef="passengersSex">
-                                <th mat-header-cell *matHeaderCellDef mat-sort-header class="table-cell">Sexo</th>
-                                <td mat-cell *matCellDef="let element" style="padding-right:16px;">
-                                    {{ element.passengersSex }}
-                                </td>
-                            </ng-container>
-                            <!--
-                            <ng-container matColumnDef="passengersEmail">
-                                <th mat-header-cell *matHeaderCellDef mat-sort-header class="table-cell">Email</th>
-                                <td mat-cell *matCellDef="let element">
-                                    {{ element.passengersEmail }}
-                                </td>
-                            </ng-container>
-                            <ng-container matColumnDef="passengersPhone">
-                                <th mat-header-cell *matHeaderCellDef mat-sort-header class="table-cell">Celular</th>
-                                <td mat-cell *matCellDef="let element" style="padding-right:16px;">
-                                    {{ element.passengersPhone }}
-                                </td>
-                            </ng-container>
-                            -->
-                            <ng-container matColumnDef="acciones">
-                                <th mat-header-cell *matHeaderCellDef class="table-cell">Acciones</th>
-                                <td mat-cell *matCellDef="let element" class="action-buttons">
-                                    <button mat-icon-button [color]="element.medicalRecord ? 'accent' : 'primary'"
-                                        matTooltip="Ficha Medica" (click)="medicalRecord(element)">
-                                        <mat-icon>medical_information</mat-icon>
-                                    </button>
-                                    <button mat-icon-button color="primary" (click)="editarPasajero(element)">
-                                        <mat-icon>edit</mat-icon>
-                                    </button>
-                                    <button mat-icon-button (click)="eliminarPasajero(element)" style="color:red;">
-                                        <mat-icon>delete</mat-icon>
-                                    </button>
-                                </td>
-                            </ng-container>
-                            <tr mat-header-row *matHeaderRowDef="displayedColumnsAlumnos"></tr>
-                            <tr mat-row *matRowDef="let row; columns: displayedColumnsAlumnos"></tr>
-                        </table>
-                        <mat-paginator [pageSize]="10" [pageSizeOptions]="[5, 10, 25, 50, 100]"
-                            showFirstLastButtons></mat-paginator>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="ops-page directory-page"><div class="page-head"><div><div class="eyebrow"><span class="line"></span> GESTIÓN</div><h1>Pasajeros</h1><p>Consulta nóminas y administra la información de los pasajeros.</p></div><div class="tour-tools"><app-sheet-tools #workbook module="passengers" title="Pasajeros" createLabel="Nuevo pasajero" (saved)="obtenerTodosPasajeros()"></app-sheet-tools><ng-container *ngIf="workbook.readOnly"><button class="pilo-secondary" [matMenuTriggerFor]="sheetMenu"><i class="mi" aria-hidden="true">table_chart</i>Planillas<i class="mi" aria-hidden="true">expand_more</i></button>
+        <mat-menu #sheetMenu="matMenu">
+          <button mat-menu-item (click)="downloadTemplatePassenger()"><mat-icon>description</mat-icon>Descargar plantilla</button>
+          <button mat-menu-item (click)="downloadPassengers()"><mat-icon>file_download</mat-icon>Descargar planilla completa</button>
+        </mat-menu></ng-container></div></div>
+  <ng-template #medicalStatus let-row let-name="title">
+    <button type="button" *ngIf="row.medicalStatus === 'Completa'; else unavailable" class="medical-tag complete"
+      [attr.aria-label]="'Ficha médica completa de ' + name + '. Ver o descargar PDF'" aria-haspopup="dialog" (click)="openMedicalFile(row)">
+      <i class="mi" aria-hidden="true">check_circle</i>Ficha médica completa<i class="mi action" aria-hidden="true">chevron_right</i>
+    </button>
+    <ng-template #unavailable>
+      <span *ngIf="row.medicalStatus === 'Pendiente'; else unconfirmed" class="medical-tag pending">
+        <i class="mi" aria-hidden="true">schedule</i>Ficha médica pendiente
+      </span>
+      <ng-template #unconfirmed><span class="medical-tag unknown"><i class="mi" aria-hidden="true">help_outline</i>Ficha médica por verificar</span></ng-template>
+    </ng-template>
+  </ng-template>
+  <app-directory [loading]="loadingDirectory" [failed]="directoryError" (retry)="obtenerTodosPasajeros()" kind="passengers" [records]="dataSourceAlumnos.data" [rowActions]="medicalStatus">
+    <ng-template let-row>
+      <button *ngIf="row.medicalRecord === true" type="button" class="pilo-secondary" aria-haspopup="dialog" (click)="openMedicalFile(row)"><i class="mi" aria-hidden="true">medical_services</i>Ver ficha médica</button>
+      <button *ngIf="row.medicalRecord === false && !workbook.readOnly" type="button" data-edicion class="pilo-secondary" (click)="createMedicalRecord(row)"><i class="mi" aria-hidden="true">medical_services</i>Completar ficha médica</button>
+      <button data-edicion class="pilo-secondary" (click)="workbook.open('edit', row.passengersId)"><i class="mi" aria-hidden="true">edit</i>Editar ficha</button>
+      <button *ngIf="!workbook.readOnly" class="pilo-secondary" [matMenuTriggerFor]="entryMenu" aria-label="Más acciones de la ficha"><i class="mi" aria-hidden="true">more_horiz</i>Más</button>
+      <mat-menu #entryMenu="matMenu">
+        <button data-edicion mat-menu-item class="menu-danger" (click)="workbook.open('delete', row.passengersId)"><mat-icon>delete_outline</mat-icon>Eliminar registro</button>
+      </mat-menu>
+    </ng-template>
+  </app-directory>
 </div>

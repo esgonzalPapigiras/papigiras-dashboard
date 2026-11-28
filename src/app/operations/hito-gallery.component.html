@@ -1,0 +1,23 @@
+<p *ngIf="!rows.length" class="empty">Este hito aún no tiene fotos.</p>
+<div class="photos">
+  <div *ngFor="let row of rows; let i = index; trackBy: trackPhoto" class="tile">
+    <button *ngIf="row.src" type="button" class="preview" (click)="open(row)"
+            [attr.aria-label]="'Ver foto ' + (i+1) + ' de ' + hito.binnacleTitulo">
+      <img [src]="row.src" (error)="unreadable(row)" [alt]="'Foto ' + (i+1) + ' de ' + hito.binnacleTitulo">
+    </button>
+    <div *ngIf="!row.src" class="placeholder">
+      <span>{{ row.error || 'Cargando foto…' }}</span>
+      <button *ngIf="row.error" class="text-action" type="button" (click)="loadPreviews()">Reintentar</button>
+    </div>
+  </div>
+</div>
+<dialog #viewer class="viewer" aria-labelledby="hito-photo-title" (close)="resetOriginal()">
+  <header>
+    <h3 id="hito-photo-title">{{hito.binnacleTitulo || 'Foto del hito'}}</h3>
+    <button type="button" class="iconbtn" aria-label="Cerrar foto" autofocus (click)="close()"><i class="mi" aria-hidden="true">close</i></button>
+  </header>
+  <img *ngIf="fullSrc && !fullError" [src]="fullSrc" [alt]="'Foto de ' + hito.binnacleTitulo" (error)="fullError='La imagen no se puede mostrar.'">
+  <p *ngIf="!fullSrc && !fullError" class="notice" role="status">Cargando foto…</p>
+  <p *ngIf="fullError" class="notice" role="status">{{fullError}} <button type="button" (click)="open(viewing)">Reintentar</button></p>
+  <button *ngIf="fullSrc && !fullError" class="pilo-secondary" type="button" (click)="download()"><i class="mi" aria-hidden="true">download</i> Descargar foto</button>
+</dialog>

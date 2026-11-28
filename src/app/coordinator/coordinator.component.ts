@@ -11,6 +11,8 @@ import { CoordinatorModalCreateComponent } from "./coordinator-modal-create/coor
 import * as XLSX from 'xlsx';
 import { CoordinatorModalEditComponent } from "./coordinator-modal-edit/coordinator-modal-edit.component";
 import { CoordinatorModalViewImageComponent } from "app/coordinator-modal-view-image/coordinator-modal-view-image.component";
+import { DirectoryComponent } from "app/operations/directory.component";
+import { coordinatorWorkbook, isHiddenCoordinatorField } from 'app/operations/sheets/coordinator-workbook';
 import { saveAs } from 'file-saver';
 
 @Component({
@@ -19,6 +21,8 @@ import { saveAs } from 'file-saver';
   styleUrls: ["./coordinator.component.scss"],
 })
 export class CoordinatorComponent implements OnInit {
+  loadingDirectory = true;
+  directoryError = false;
 
   displayedColumns: string[] = [
     "coordinatorName",
@@ -30,24 +34,6 @@ export class CoordinatorComponent implements OnInit {
   dataSource = new MatTableDataSource<Coordinator>();
   selectedFile: File | null = null;
   id: string;
-
-  private headers: (keyof Coordinator)[] = [
-    'coordinatorCarrera',           // cell(0)
-    'coordinatorCelular',           // cell(1)
-    'coordinatorCorreo',            // cell(2)
-    'coordinatorEmpresa',           // cell(3)
-    'coordinatorFechaNacimiento',   // cell(4)
-    'coordinatorInstaAt',           // cell(5)
-    'coordinatorInstaPersonal',     // cell(6)
-    'coordinatorLastname',          // cell(7)
-    'coordinatorName',              // cell(8)
-    'coordinatorOficina',           // cell(9)
-    'coordinatorProfesion',         // cell(10)
-    'coordinatorResidencia',        // cell(11)
-    'coordinatorRut',               // cell(12)
-    'coordinatorSex',               // cell(13)
-    'coordinatorUniversidad'        // cell(14)
-  ];
 
   @ViewChild(MatPaginator) paginator: MatPaginator;
   @ViewChild("fileInput") fileInput: any;
@@ -115,7 +101,7 @@ export class CoordinatorComponent implements OnInit {
         didOpen: () => {
           Swal.showLoading();
           this.coordinatorServices.uploadFile(file).subscribe(response => {
-            console.log('response.status');
+
             if (response.code === "0") {
               this.showSuccessDialog();
               this.obtenerCoordinadores();
@@ -123,7 +109,7 @@ export class CoordinatorComponent implements OnInit {
               this.showSuccessDialogError();
             }
           }, error => {
-            console.log(error);
+
             // Maneja cualquier error durante la carga
             Swal.fire({
               icon: "error",
@@ -173,8 +159,7 @@ export class CoordinatorComponent implements OnInit {
 
   editarCoordinator(row: any) {
     const dialogRef = this.dialog.open(CoordinatorModalEditComponent, {
-      width: '1300px',
-      height: '600px',
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
       data: row.coordinatorId
     });
 
@@ -187,36 +172,24 @@ export class CoordinatorComponent implements OnInit {
   }
 
   obtenerCoordinadores() {
-    Swal.fire({
-      title: "Cargando...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.coordinatorServices.obtenerCoordinadores().subscribe((respon) => {
-          this.dataSource = new MatTableDataSource(respon);
-          this.dataSource.paginator = this.paginator;
-          this.dataSource.sort = this.sort;
-          Swal.close();
-        });
-      },
+    this.loadingDirectory = true;
+    this.directoryError = false;
+    this.coordinatorServices.obtenerCoordinadores().subscribe({
+      next: rows => { this.dataSource.data = rows || []; this.loadingDirectory = false; },
+      error: () => { this.loadingDirectory = false; this.directoryError = true; }
     });
   }
 
-  verImagen(row: any) {
-    const dialogRef = this.dialog.open(CoordinatorModalViewImageComponent, {
-      width: '1300px',
-      height: '600px',
-      data: row.coordinatorRut
-    });
-
-    dialogRef.afterClosed().subscribe({
+  verImagen(row: Coordinator, directory: DirectoryComponent) {
+    this.dialog.open(CoordinatorModalViewImageComponent, {
+      width: "480px", maxWidth: "96vw", maxHeight: "90vh",
+      data: {name:directory.title(row), photo:() => directory.portraits.photo(row)}
     });
   }
 
   addCoordinator() {
     const dialogRef = this.dialog.open(CoordinatorModalCreateComponent, {
-      width: '1300px',
-      height: '600px',
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
 
     });
 
@@ -228,17 +201,15 @@ export class CoordinatorComponent implements OnInit {
     });
   }
 
-  downloadTemplate(): void {
-    const url = 'assets/templates/Coordinadores_CargaMasiva.xlsx';
-    fetch(url)
-      .then(res => res.blob())
-      .then(blob => {
-        const link = document.createElement('a');
-        link.href = window.URL.createObjectURL(blob);
-        link.download = 'Template_Coordinadores_CargaMasiva.xlsx';
-        link.click();
-        window.URL.revokeObjectURL(link.href);
-      });
+  async downloadTemplate(): Promise<void> {
+    try {
+      const response = await fetch('assets/templates/Coordinadores_CargaMasiva.xlsx');
+      if (!response.ok) throw new Error('Plantilla no disponible');
+      const workbook = await coordinatorWorkbook(await response.blob());
+      saveAs(workbook, 'Template_Coordinadores_CargaMasiva.xlsx');
+    } catch {
+      Swal.fire("No se pudo descargar la plantilla", "Vuelve a intentarlo.", "error");
+    }
   }
 
   downloadCoordinators(): void {
@@ -270,6 +241,8 @@ export class CoordinatorComponent implements OnInit {
           "coordinatorUniversidad": c.coordinatorUniversidad,
         }));
         const worksheet = XLSX.utils.json_to_sheet(data);
+        // The legacy importer reads columns by position, including these two optional slots.
+        worksheet['!cols'] = Object.keys(data[0]).map(key => ({hidden:isHiddenCoordinatorField(key)}));
         const workbook = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(workbook, worksheet, "Coordinadores");
         const excelBuffer = XLSX.write(workbook, {
@@ -285,11 +258,12 @@ export class CoordinatorComponent implements OnInit {
 
   EnviarImagen(row: any) {
 
+    this.id = row.coordinatorRut;
+    this.fileInputImage.nativeElement.value = "";
     this.fileInputImage.nativeElement.click();
-    this.id = row.coordinatorRut
   }
 
-  onFileSelectedImage(event: any, row: any) {
+  onFileSelectedImage(event: any) {
 
     const file = event.target.files[0];
     if (file) {
@@ -317,7 +291,7 @@ export class CoordinatorComponent implements OnInit {
               Swal.close();
               Swal.fire(
                 "Éxito",
-                "La imagen fue encontrada",
+                "Se actualizó la foto de perfil.",
                 "success"
               );
             },
@@ -325,7 +299,7 @@ export class CoordinatorComponent implements OnInit {
               Swal.close();
               Swal.fire(
                 "Error",
-                "No existe imagen del coordinador",
+                "No se pudo actualizar la foto.",
                 "error"
               );
             }

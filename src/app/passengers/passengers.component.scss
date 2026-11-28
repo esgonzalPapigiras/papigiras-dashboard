@@ -1,0 +1,19 @@
+.medical-tag {
+  display:inline-flex;
+  align-items:center;
+  gap:.32rem;
+  max-width:100%;
+  min-height:1.7rem;
+  padding:.15rem .55rem;
+  border:1px solid transparent;
+  border-radius:8px;
+  font:550 .74rem/1.35 InterPilo,Arial,sans-serif;
+}
+.medical-tag .mi { flex:none; font-size:15px; }
+.medical-tag.complete { color:#165c44; background:#e3f3e9; border-color:#b2d6bf; cursor:pointer; }
+.medical-tag.complete:hover { background:#d0eadb; border-color:#76ac91; }
+.medical-tag.complete:focus-visible { outline:2px solid var(--pine); outline-offset:2px; }
+.medical-tag .action { margin-left:.05rem; }
+.medical-tag.pending { color:#734813; background:#fbf2df; }
+.medical-tag.unknown { color:#4e5c56; background:#ecf0ed; }
+@media (max-width:760px) { button.medical-tag { min-height:2.75rem; } }

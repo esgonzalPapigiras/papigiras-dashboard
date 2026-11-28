@@ -1,3 +1,6 @@
+import { FileIndexComponent } from '../../file-index/file-index.component';
+import { TripSheetComponent } from '../../tours/trip-sheet';
+import { MatMenuModule } from '@angular/material/menu';
 import { NgModule } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -17,9 +20,10 @@ import {MatRippleModule} from '@angular/material/core';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {MatSelectModule} from '@angular/material/select';
+import { TourPlanningComponent } from '../../tours/planning/tour-planning.component';
 import { ToursComponent } from '../../tours/tours/tours.component';
 import {MatTableModule} from '@angular/material/table';
-import {MatPaginatorModule} from '@angular/material/paginator';
+import { MatPaginatorIntl, MatPaginatorModule } from '@angular/material/paginator';
 import {MatDialogModule} from '@angular/material/dialog';
 import { ToursViewModalComponent } from '../../tours/tours-view-modal/tours-view-modal.component';
 import {MatTabsModule} from '@angular/material/tabs';
@@ -71,11 +75,19 @@ import { TourViewDriverModalComponent } from 'app/tours/tour-view-driver-modal/t
 import { PassengerEditDialogComponent } from 'app/tours/passenger-edit-dialog/passenger-edit-dialog.component';
 import { MedicalRecordDialogComponent } from 'app/tours/medical-record-dialog/medical-record-dialog.component';
 import { PassengerComponent } from 'app/passengers/passengers.component';
+import { MedicalFileDialogComponent } from 'app/passengers/medical-file-dialog.component';
 import { SchoolComponent } from 'app/school/school.component';
 import { BusesComponent } from 'app/buses/buses.component';
 import { PassengerAdultEditDialogComponent } from 'app/tours/passenger-adult-edit-dialog/passenger-adult-edit-dialog.component';
 import { PassengerCreateDialogComponent } from 'app/passengers/passenger-create-dialog/passenger-create-dialog.component'; 
 
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { ReportButtonComponent } from '../../operations/report-button.component';
+import { SheetToolsComponent, SheetDialogComponent } from '../../operations/sheets/sheet-tools.component';
+import { DirectoryComponent } from '../../operations/directory.component';
+import { CommandComponent } from '../../operations/command.component';
+import { HitoGalleryComponent } from '../../operations/hito-gallery.component';
+import { FilesComponent } from '../../operations/files.component';
 const MY_DATE_FORMATS = {
   display: {
     dateInput: 'DD/MM/YYYY', // Cambiar el formato aquí
@@ -85,6 +97,17 @@ const MY_DATE_FORMATS = {
   },
 };
 
+export function spanishPaginator(): MatPaginatorIntl {
+  const labels = new MatPaginatorIntl();
+  labels.itemsPerPageLabel = 'Filas por página';
+  labels.nextPageLabel = 'Página siguiente';
+  labels.previousPageLabel = 'Página anterior';
+  labels.firstPageLabel = 'Primera página';
+  labels.lastPageLabel = 'Última página';
+  labels.getRangeLabel = (page, size, total) => !total || !size ? '0 de ' + total : (page*size+1) + '–' + Math.min((page+1)*size, total) + ' de ' + total;
+  return labels;
+}
+
 @NgModule({
   imports: [
     CommonModule,
@@ -92,9 +115,11 @@ const MY_DATE_FORMATS = {
     FormsModule,
     ReactiveFormsModule,
     MatButtonModule,
+    MatMenuModule,
     MatRippleModule,
     MatFormFieldModule,
     MatInputModule,
+    MatAutocompleteModule,
     MatSelectModule,
     MatTooltipModule,
     MatTableModule,
@@ -111,10 +136,12 @@ const MY_DATE_FORMATS = {
     
   ],
   providers: [
+    { provide: MatPaginatorIntl, useFactory: spanishPaginator },
     { provide: MAT_DATE_FORMATS, useValue: MY_DATE_FORMATS } // Aquí configuramos el formato
   ],
   declarations: [
-    DashboardComponent,
+    ReportButtonComponent,
+    DashboardComponent, CommandComponent, FilesComponent, FileIndexComponent, HitoGalleryComponent, DirectoryComponent, SheetToolsComponent, SheetDialogComponent,
     UserProfileComponent,
     TableListComponent,
     TypographyComponent,
@@ -123,12 +150,13 @@ const MY_DATE_FORMATS = {
     NotificationsComponent,
     UpgradeComponent,
     ToursComponent,
+    TourPlanningComponent,
     ToursViewModalComponent,
     TourDonwloadAlumnsModalComponent,
     TourAddCoordinatorModalComponent,
     TourAddBusModalComponent,
     TourAddAirplaneModalComponent,
-    TourAddHotelModalComponent,
+    TourAddHotelModalComponent, TripSheetComponent,
     TourAddDocumentModalComponent,
     TourDownloadDocumentModalComponent,
     TourDeleteModalComponent,
@@ -164,6 +192,7 @@ const MY_DATE_FORMATS = {
     MedicalRecordDialogComponent,
     SchoolComponent,
     PassengerComponent,
+    MedicalFileDialogComponent,
     BusesComponent,
     PassengerAdultEditDialogComponent,
     PassengerCreateDialogComponent,

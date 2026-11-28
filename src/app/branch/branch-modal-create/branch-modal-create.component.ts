@@ -25,7 +25,7 @@ export class BranchModalCreateComponent implements OnInit {
         branchId: 0, // o null, según cómo manejes la creación en el backend
         branchName: this.branchName
       };
-      console.log(newBranch);
+
       this.branchService.branchCreate(newBranch).subscribe({
         next: () => {
           // Llamamos al método que refresca la lista de oficinas

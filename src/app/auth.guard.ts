@@ -1,27 +1,22 @@
 import { Injectable } from '@angular/core';
-import {CanActivate,Router } from '@angular/router';
-import { Observable } from 'rxjs';
+import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot } from '@angular/router';
+import { of } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
+import { environment } from '../environments/environment';
 import { LoginService } from './services/login.service';
 
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class AuthGuard implements CanActivate {
+  constructor(private router: Router, private auth: LoginService) {}
 
-
-  constructor(private router: Router,private loginService : LoginService) {}
-
-  canActivate(): Observable<boolean> | Promise<boolean> | boolean {
-    const isAuthenticated = this.isLoggedIn(); // Aquí deberías comprobar si el usuario está autenticado
-    if (!isAuthenticated) {
-      this.router.navigate(['/login']);  // Redirige al login si no está autenticado
-      return false;
+  canActivate(_route: ActivatedRouteSnapshot, state: RouterStateSnapshot) {
+    const login = this.router.createUrlTree(['/login'], {queryParams:{volver:state.url}});
+    if (environment.readOnly) {
+      return this.auth.consultationSession().pipe(
+        map(session => session.authenticated || login),
+        catchError(() => of(login))
+      );
     }
-    return true;
+    return Boolean(localStorage.getItem('token')) || login;
   }
-
-  private isLoggedIn(): boolean {
-    return localStorage.getItem('token') !== null;  // Ejemplo simple
-  }
-  
 }

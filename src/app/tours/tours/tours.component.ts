@@ -1,595 +1,278 @@
-import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { AfterViewInit, Component, OnInit, ViewChild } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { MatPaginator } from '@angular/material/paginator';
-import { MatSort, Sort } from '@angular/material/sort';
-import { MatTableDataSource } from '@angular/material/table';
-import { ToursViewModalComponent } from '../tours-view-modal/tours-view-modal.component';
-import { TourSalesDTO } from 'app/models/tourSales';
-import Swal from 'sweetalert2';
-import { ToursServicesService } from 'app/services/tours-services.service';
-import { ComunnesService } from 'app/services/comunnes.service';
-import { TourAddCoordinatorModalComponent } from '../tour-add-coordinator-modal/tour-add-coordinator-modal.component';
-import { TourDownloadDocumentModalComponent } from '../tour-download-document-modal/tour-download-document-modal.component';
-import { TourAddAirplaneModalComponent } from '../tour-add-airplane-modal/tour-add-airplane-modal.component';
+import { TourAddHotelModalComponent } from '../tour-add-hotel-modal/tour-add-hotel-modal.component';
+import { environment } from '../../../environments/environment';
+import { tripReport } from '../../operations/report';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
+import { ComponentType } from '@angular/cdk/portal';
+import { firstValueFrom, from, of, Subscription } from 'rxjs';
+import { catchError, map, mergeMap, timeout, toArray } from 'rxjs/operators';
 import { saveAs } from 'file-saver';
-import { NewTourModalComponent } from '../new-tour-modal/new-tour-modal.component';
+import Swal from 'sweetalert2';
+import { FullTourSalesDTO } from '../../models/FullTourSalesDTO';
+import { ToursServicesService } from '../../services/tours-services.service';
+import { clean, dateLabel, ongoing, today, trip, Trip, PREPARATION, setDriver, readinessStatus } from '../../operations/season';
+import { OperationService } from '../../operations/operation.service';
+import { SheetDialogComponent } from '../../operations/sheets/sheet-tools.component';
 import { TourViewAlumnsModalComponent } from '../tour-view-alumns-modal/tour-view-alumns-modal.component';
-import * as XLSX from 'xlsx';
-// RXJS
-import { forkJoin, of } from 'rxjs';
-import { catchError, finalize, switchMap, tap } from 'rxjs/operators';
 import { TourViewBusModalComponent } from '../tour-view-bus-modal/tour-view-bus-modal.component';
 import { TourViewDriverModalComponent } from '../tour-view-driver-modal/tour-view-driver-modal.component';
+import { TourAddCoordinatorModalComponent } from '../tour-add-coordinator-modal/tour-add-coordinator-modal.component';
+import { TourDownloadDocumentModalComponent } from '../tour-download-document-modal/tour-download-document-modal.component';
 
-@Component({
-  selector: 'app-tours',
-  templateUrl: './tours.component.html',
-  styleUrls: ['./tours.component.scss']
-})
-export class ToursComponent implements AfterViewInit, OnInit {
-  displayedColumns: string[] = ['tourSalesUuid', 'tourSalesInit', 'tourSalesFinal', 'collegeName', 'addCourse', 'communesName', 'acciones'];
-  dataSource = new MatTableDataSource<TourSalesDTO>();
+import { overlaps, PlanningState, planningRange, planningState, planningTitle, teamLabel, TourView } from '../planning/tour-planning.model';
 
-  @ViewChild(MatPaginator) paginator: MatPaginator;
-  @ViewChild(MatSort) sort: MatSort;
+interface TourEntry extends Trip {
+  record: FullTourSalesDTO;
+  commune: string;
+  phase: string;
+  searchText: string;
+  teamNames?: string[] | null;
+  driverFromDialog?: boolean;
+}
+const DEFAULT_FILTERS = { query: '', phase: '', season: '', from: '', until: '', load: '', needs: '', sort: 'priority', reverse: false };
 
-  @ViewChild('fileInput') fileInput: any;
-  @ViewChild('fileInputContract') fileInputContract: any;
-  @ViewChild('fileInputPoliciHealth') fileInputPoliciHealth: any;
-  @ViewChild('fileInputProgram') fileInputProgram: any;
+@Component({ selector: 'app-tours', templateUrl: './tours.component.html', styleUrls: ['./tours.component.scss'] })
+export class ToursComponent implements OnInit, OnDestroy {
+  entries: TourEntry[] = [];
+  rows: TourEntry[] = [];
+  reportRows: TourEntry[] = [];
+  selected: TourEntry;
+  seasons: string[] = [];
+  filters = { ...DEFAULT_FILTERS };
+  phases = ['', 'En curso', 'Próximas', 'Finalizadas'];
+  sortOptions = [['priority', 'Prioridad operativa'], ['work', 'Más datos pendientes'], ['start', 'Fecha de salida'], ['end', 'Fecha de regreso'], ['school', 'Colegio'], ['course', 'Curso'], ['commune', 'Comuna'], ['code', 'Identificador']];
+  tasks = PREPARATION;
+  dateLabel = dateLabel;
+  page = 0;
+  pageSize = 10;
+  plan: PlanningState;
+  readonly views: { id: TourView; label: string; icon: string }[] = [
+    { id:'lista', label:'Listado', icon:'view_list' },
+    { id:'cronograma', label:'Cronograma', icon:'view_week' },
+    { id:'calendario', label:'Calendario', icon:'date_range' }
+  ];
+  readonly teamLabel = teamLabel;
+  loading = true;
+  failed = false;
+  advanced = false;
+  missingTrip = false;
+  readonly readOnly = environment.readOnly;
+  rosterPrompt = false;
+  private lastAction = '';
+  private fetchSub: Subscription;
+  private driverSub: Subscription;
+  private teamSub: Subscription;
+  private teamPage = '';
+  verifying = false;
+  private life = new Subscription();
 
-  // Estados auxiliares
-  isUploading = false;
-  private id: number;
-  filterValues: any = {
-    tourSalesUuid: '',
-    tourSalesInit: '',
-    tourSalesFinal: '',
-    collegeName: '',
-    addCourse: '',
-    communesName: ''
-  };
-
-  constructor(
-    private _liveAnnouncer: LiveAnnouncer,
-    public dialog: MatDialog,
-    private girasServices: ToursServicesService,
-    private communesService: ComunnesService
-  ) { }
+  constructor(private ops: OperationService, private service: ToursServicesService, private route: ActivatedRoute, private router: Router, private dialog: MatDialog) {}
 
   ngOnInit() {
-    this.obtenerGiras();
-    this.dataSource.filterPredicate = (data: any, filter: string) => {
-      const f = JSON.parse(filter);
-      if (f.tourSalesUuid &&
-        !data.tourSalesUuid?.toLowerCase().includes(f.tourSalesUuid)) {
-        return false;
-      }
-      if (f.tourSalesInit) {
-        const filterDate = this.parseDate(f.tourSalesInit);
-        const rowDate = this.parseDate(data.tourSalesInit);
-        if (!rowDate || rowDate < filterDate) {
-          return false;
-        }
-      }
-      if (f.tourSalesFinal) {
-        const filterDate = this.parseDate(f.tourSalesFinal);
-        const rowDate = this.parseDate(data.tourSalesFinal);
-        if (!rowDate || rowDate > filterDate) {
-          return false;
-        }
-      }
-      if (f.collegeName &&
-        !data.collegeName?.toLowerCase().includes(f.collegeName)) {
-        return false;
-      }
-      if (f.addCourse &&
-        !data.addCourse?.toLowerCase().includes(f.addCourse)) {
-        return false;
-      }
-      if (f.communesName) {
-        const comuna =
-          data.detalle?.communesName ||
-          data.communeName ||
-          '';
-        if (!comuna.toLowerCase().includes(f.communesName)) {
-          return false;
-        }
-      }
-      return true;
-    };
+    this.filters.query = this.route.snapshot.queryParamMap.get('colegio') || '';
+    this.life.add(this.route.queryParamMap.subscribe(() => this.syncRoute()));
+    this.reload();
   }
 
-  ngAfterViewInit() {
-    this.dataSource.sort = this.sort;
-    this.dataSource.paginator = this.paginator;
-  }
-
-  obtenerGiras() {
-    Swal.fire({
-      title: 'Cargando...',
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.girasServices.obtenerGirasFull().pipe(
-          tap(giras => {
-            console.log('FULL GIRAS:', giras);
-            this.dataSource.data = giras;
-            this.dataSource.sortingDataAccessor = (item, property) => {
-              switch (property) {
-                case 'tourSalesInit':
-                case 'tourSalesFinal':
-                  return this.parseDate(item[property]);
-                default:
-                  return item[property];
-              }
-            };
-            this.dataSource.paginator = this.paginator;
-            this.dataSource.sort = this.sort;
-            this.dataSource.filter = JSON.stringify(this.filterValues);
-          }),
-          finalize(() => Swal.close())
-        ).subscribe();
-      }
-    });
-  }
-
-  addTour() {
-    this.dialog.open(NewTourModalComponent, {
-      width: '1300px',
-      height: '600px',
-    });
-  }
-
-  onFileSelectedMassiveTour(event: any) {
-    const file = event.target.files?.[0];
-    if (file && (file.name.endsWith('.xlsx') || file.name.endsWith('.xls'))) {
-      this.isUploading = true;
-      Swal.fire({
-        title: 'Cargando...',
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading();
-          this.girasServices.uploadFileMasiveTour(file).pipe(
-            tap((response: any) => {
-            }),
-            catchError(error => {
-              console.log(error);
-              Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un problema al cargar el archivo' });
-              return of(null);
-            }),
-            finalize(() => {
-              this.isUploading = false;
-              event.target.value = '';
-              Swal.close();
-            })
-          ).subscribe();
-        },
-      });
-    } else {
-      Swal.fire({ icon: 'error', title: 'Oops...', text: 'Debes cargar un archivo Excel para continuar' });
-    }
-  }
-
-  downloadTemplateTour() {
-    const url = 'assets/templates/Giras_CargaMasiva.xlsx';
-    fetch(url)
-      .then(res => res.blob())
-      .then(blob => {
-        const link = document.createElement('a');
-        link.href = window.URL.createObjectURL(blob);
-        link.download = 'Template_Giras_CargaMasiva.xlsx';
-        link.click();
-        window.URL.revokeObjectURL(link.href);
-      });
-  }
-
-  downloadGiras() {
-    /*
-    const giras = this.dataSource.data;
-    if (!giras || giras.length === 0) {
-      Swal.fire("No hay giras cargados", "", "warning");
-      return;
-    }
-    Swal.fire({
-      title: "Generando Excel...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        const data = giras.map((g: any) => {
-          const decoded = this.decodeTourUuid(g.tourSalesUuid);
-          return {
-            "Fecha salida": g.tourSalesInit,
-            "Fecha llegada": g.tourSalesFinal,
-            "Identificador gira": g.tourSalesUuid,
-            "Programa": g.tour,
-            "Temporada": decoded.tourGroups,
-            "Colegio": decoded.colegio,
-            "Comuna": decoded.comuna,
-            "Curso": g.addCourse,
-            "Coordinador": g.coordinatorIdentification,
-          };
+  reload() {
+    this.teamSub?.unsubscribe();
+    this.teamPage = '';
+    this.fetchSub?.unsubscribe();
+    this.driverSub?.unsubscribe();
+    this.loading = !this.entries.length;
+    this.failed = false;
+    const base = today();
+    this.fetchSub = this.service.obtenerGirasFull().subscribe({
+      next: records => {
+        this.entries = records.map(record => {
+          const t = trip(record);
+          const commune = record.detalle?.communesName || record.communeName || '';
+          const phase = ongoing(t, base) ? 'En curso' : t.start > base ? 'Próximas' : t.end && t.end < base ? 'Finalizadas' : 'Sin fecha confirmada';
+          return { ...t, record, commune, phase, searchText: clean([t.code,t.school,t.course,t.destination,commune].join(' ')) };
         });
-        const worksheet = XLSX.utils.json_to_sheet(data);
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, "Giras");
-        const excelBuffer = XLSX.write(workbook, {
-          bookType: "xlsx",
-          type: "array"
-        });
-        const blob = new Blob([excelBuffer], { type: "application/octet-stream" });
-        saveAs(blob, "giras.xlsx");
-        Swal.close();
-      }
-    });
-    */
-    Swal.fire({
-      title: "Generando Excel...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.girasServices.exportGiras().subscribe({
-          next: (blob: Blob) => {
-            saveAs(blob, "giras.xlsx");
-            Swal.close();
+        this.seasons = Array.from(new Set(this.entries.map(t => t.season))).sort().reverse();
+        this.loading = false;
+        this.selected = this.entries.find(t => t.id === Number(this.route.snapshot.queryParamMap.get('gira')));
+        this.filter(false);
+        this.syncRoute();
+        this.verifying = this.entries.length > 0;
+        const visible = this.rows.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize);
+        const priority = new Set([...(this.selected ? [this.selected] : []), ...visible, ...this.entries]);
+        this.driverSub = this.ops.drivers(Array.from(priority)).subscribe({
+          next: ({tour,state}) => {
+            if (tour.driverFromDialog) return;
+            setDriver(tour,state);
+            if (this.filters.load || this.filters.needs === 'Chofer' || this.filters.sort === 'work') this.filter(false);
           },
-          error: (err) => {
-            Swal.close();
-            Swal.fire("Error al generar Excel", "", "error");
-          }
-        });
-      }
-    });
-  }
-
-  applyColumnFilter(column: string, value: string) {
-    this.filterValues[column] = value?.trim().toLowerCase();
-    this.dataSource.filter = JSON.stringify(this.filterValues);
-  }
-
-  openViewDialog(row: any): void {
-    this.dialog.open(ToursViewModalComponent, {
-      width: '1300px',
-      height: '600px',
-      data: row.tourSalesId
-    });
-  }
-
-  openViewDialogAvion(row: any): void {
-    this.dialog.open(TourAddAirplaneModalComponent, {
-      width: '1300px',
-      height: '600px',
-      data: row.tourSalesId
-    });
-  }
-
-  openViewDialogAlumn(row: any): void {
-    this.fileInput.nativeElement.click();
-    this.id = row.tourSalesId;
-  }
-
-  announceSortChange(sortState: Sort) {
-    if (sortState.direction) {
-      this._liveAnnouncer.announce(`Sorted ${sortState.direction}ending`);
-    } else {
-      this._liveAnnouncer.announce('Sorting cleared');
-    }
-  }
-
-  openAlumnosModal(row: any) {
-    //console.log(row)
-    this.dialog.open(TourViewAlumnsModalComponent, {
-      width: '1200px',
-      height: '800px',
-      data: {
-        id: row.tourSalesId
-      },
-      autoFocus: false,
-    });
-  }
-
-  onFileSelected(event: any, row: any) {
-    const file = event.target.files?.[0];
-    if (file && (file.name.endsWith('.xlsx') || file.name.endsWith('.xls'))) {
-      this.isUploading = true;
-      Swal.fire({
-        title: 'Cargando...',
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading();
-          // IMPORTANTE: pasar el id correcto del row, no this.id si no quieres depender del click previo
-          const tourId = row?.tourSalesId ?? this.id;
-          this.girasServices.uploadFile(file, tourId).pipe(
-            tap((response: any) => {
-              if ((response?.repeatPassenger?.length ?? 0) === 0) {
-                this.showSuccessDialog();
-                // Refresca SOLO esta fila, no toda la tabla
-                this.refreshAlumnosCount(row);
-              } else {
-                this.showDuplicateRutsDialog(response.repeatPassenger);
-              }
-            }),
-            catchError(error => {
-              console.log(error);
-              Swal.fire({ icon: 'error', title: 'Oops...', text: 'Hubo un problema al cargar el archivo' });
-              return of(null);
-            }),
-            finalize(() => {
-              this.isUploading = false;
-              event.target.value = '';
-              Swal.close();
-            })
-          ).subscribe();
-        },
-      });
-    } else {
-      Swal.fire({ icon: 'error', title: 'Oops...', text: 'Debes cargar un archivo Excel para continuar' });
-    }
-  }
-
-  openViewDialogBus(row: any): void {
-    this.dialog.open(TourViewBusModalComponent, {
-      width: '1300px',
-      height: '600px',
-      data: row.tourSalesId
-    });
-  }
-
-  openViewDialogTripulation(row: any): void {
-    const dialogRef = this.dialog.open(TourViewDriverModalComponent, {
-      width: '1300px',
-      height: '600px',
-      data: row.tourSalesId
-    });
-    dialogRef.afterClosed().subscribe(() => this.obtenerGiras());
-  }
-
-  openViewDialogCoordinator(row: any): void {
-    const dialogRef = this.dialog.open(TourAddCoordinatorModalComponent, {
-      width: '1300px',
-      height: '600px',
-      data: row.tourSalesId
-    });
-    dialogRef.afterClosed().subscribe(result => {
-      if (result !== undefined) this.obtenerGiras();
-    });
-  }
-
-  editHotelName(row: TourSalesDTO): void {
-    Swal.fire({
-      title: 'Hotel de la gira',
-      input: 'text',
-      inputLabel: 'Nombre del hotel',
-      inputValue: row.hotelName || '',
-      inputPlaceholder: 'Ej: Hotel Antumalal',
-      inputAttributes: {
-        maxlength: '200',
-        autocapitalize: 'words'
-      },
-      showCancelButton: true,
-      confirmButtonText: 'Guardar',
-      cancelButtonText: 'Cancelar',
-      inputValidator: value => value.length > 200 ? 'Máximo 200 caracteres' : null
-    }).then(result => {
-      if (!result.isConfirmed) return;
-
-      const hotelName = (result.value || '').trim();
-      Swal.fire({
-        title: 'Guardando hotel...',
-        allowOutsideClick: false,
-        didOpen: () => Swal.showLoading()
-      });
-      this.girasServices.updateHotelName(row.tourSalesId, hotelName).subscribe({
-        next: response => {
-          row.hotelName = response.hotelName;
-          row.addHotel = response.addHotel;
-          Swal.fire('Guardado', hotelName ? 'El hotel fue actualizado.' : 'El hotel fue eliminado.', 'success');
-        },
-        error: error => {
-          console.error('Error al actualizar el hotel:', error);
-          Swal.fire('Error', 'No se pudo guardar el hotel.', 'error');
-        }
-      });
-    });
-  }
-
-  openViewDialogDownloadDocuments(row: any): void {
-    this.dialog.open(TourDownloadDocumentModalComponent, {
-      width: '1300px',
-      height: '600px',
-      data: row
-    });
-  }
-
-  openViewDownloadDocuments(row: any): void {
-    Swal.fire({
-      title: 'Buscando el archivo...',
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.girasServices.listPDF(row.tourSalesId).subscribe({
-          next: (response: ArrayBuffer) => {
-            if (response) {
-              const blob = new Blob([response], { type: 'application/pdf' });
-              saveAs(blob, `manifiesto_gira_${row.tourSalesUuid}.pdf`);
-            }
-            Swal.close();
-          },
-          error: (err) => {
-            console.error('Error downloading the file: ', err);
-            Swal.close();
-          }
+          complete: () => { this.verifying=false; this.filter(false); }
         });
       },
+      error: () => { this.loading = false; this.failed = true; }
     });
   }
 
-  applyDelete(event: any) {
-    Swal.fire({
-      title: 'Estas Seguro?',
-      text: 'No puedes revertir esto!!!',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#3085d6',
-      cancelButtonColor: '#d33',
-      confirmButtonText: 'Si,Estoy Seguro',
-      cancelButtonText: 'Cancelar',
-    }).then((result) => {
-      if (result.isConfirmed) {
-        this.girasServices.deleteGira(event.tourSalesId).subscribe(
-          () => {
-            Swal.fire('Eliminado!', 'Has eliminado el registro.', 'success');
-            this.obtenerGiras();
-          },
-          () => {
-            Swal.fire('Error', 'No se pudo eliminar el registro.', 'error');
+  private syncRoute() {
+    const params = this.route.snapshot.queryParamMap;
+    this.plan = planningState(params, today());
+    if (this.loading || this.failed) return;
+    const id = params.get('gira');
+    this.selected = id ? this.entries.find(t => t.id === Number(id)) : undefined;
+    this.missingTrip = !!id && !this.selected;
+    this.syncVisibleTours();
+    const action = params.get('accion');
+    const key = id && action ? id + '/' + action : '';
+    if (key === this.lastAction) return;
+    this.lastAction = key;
+    this.rosterPrompt = false;
+    if (this.selected && (action === 'Hotel' || PREPARATION.some(t => t.key === action))) this.manage(action);
+  }
+
+  setPlan(change: Partial<PlanningState>) {
+    const value = { ...this.plan, ...change };
+    this.router.navigate([], {relativeTo:this.route, queryParamsHandling:'merge', queryParams:{
+      vista:value.view === 'lista' ? null : value.view,
+      fecha:value.date,
+      escala:value.scale === 'mes' ? null : value.scale,
+      semanas:value.weeks === 4 ? null : value.weeks,
+      gira:null, accion:null
+    }});
+  }
+
+  exportRows = async () => {
+    const f = this.filters;
+    const states = {pending:'Con pendientes',done:'Carga completa',unknown:'Por verificar'};
+    const range = planningRange(this.plan);
+    const period = this.plan.view === 'lista' ? '' : planningTitle(this.plan, range);
+    const context = [period, f.season && 'Temporada '+f.season, f.query, f.phase, states[f.load], f.needs && 'Falta '+f.needs,
+      f.from && 'Salida desde '+f.from, f.until && 'Regreso hasta '+f.until, this.sortOptions.find(s=>s[0]===f.sort)?.[1]].filter(Boolean).join(' · ');
+    const tours = this.reportRows.slice();
+    const report = tripReport('Preparación de giras',context,tours);
+    const teams = await firstValueFrom(from(tours).pipe(mergeMap(t => t.teamNames != null
+      ? of({tour:t, names:t.teamNames}) : this.teamFor(t), 3), toArray()));
+    const byId = new Map(teams.map(item => [item.tour.id, item.names]));
+    report.columns.splice(2,0,'Coordinadores asignados');
+    report.rows.forEach((row,i) => {
+      const names = byId.get(tours[i].id);
+      row.splice(2,0,names == null ? 'Por verificar' : names.join(' · ') || 'Sin asignar');
+    });
+    return report;
+  };
+  get invalidRange() { return !!(this.filters.from && this.filters.until && this.filters.from > this.filters.until); }
+  get pageCount() { return Math.max(1, Math.ceil(this.rows.length / this.pageSize)); }
+  get extraCount() {
+    const readiness = this.plan.view === 'lista' ? 0 : Number(!!this.filters.load) + Number(!!this.filters.needs);
+    return Number(!!this.filters.from) + Number(!!this.filters.until) + readiness;
+  }
+  filter(resetPage = true) {
+    const f = this.filters;
+    const terms = clean(f.query).trim().split(/\s+/).filter(Boolean);
+    const rank = { 'En curso': 0, 'Próximas': 1, 'Finalizadas': 2, 'Sin fecha confirmada': 3 };
+    this.rows = this.invalidRange ? [] : this.entries.filter(t => (!f.season || t.season === f.season) && (!f.phase || t.phase === f.phase)
+      && (!f.from || !!t.start && t.start >= f.from) && (!f.until || !!t.end && t.end <= f.until)
+      && (!f.needs || t.pending.includes(f.needs)) && (!f.load || (f.load === 'done' ? !t.pending.length && !t.unknown.length : f.load==='pending' ? t.pending.length > 0 : t.unknown.length > 0))
+      && terms.every(term => t.searchText.includes(term))).sort((a, b) => {
+        const result = f.sort === 'priority'
+          ? rank[a.phase] - rank[b.phase] || (a.phase === 'Finalizadas' ? b.end.localeCompare(a.end) : a.start.localeCompare(b.start))
+          : f.sort === 'work' ? b.pending.length - a.pending.length || b.unknown.length - a.unknown.length
+          : String(a[f.sort] || '').localeCompare(String(b[f.sort] || ''), 'es', { numeric: true });
+        return (f.reverse ? -1 : 1) * (result || a.school.localeCompare(b.school, 'es') || a.id - b.id);
+      });
+    this.page = resetPage ? 0 : Math.min(this.page, Math.max(0, Math.ceil(this.rows.length / this.pageSize) - 1));
+    this.syncVisibleTours();
+  }
+
+  turn(page: number) {
+    this.page = Math.max(0, Math.min(page, this.pageCount - 1));
+    this.syncVisibleTours();
+  }
+
+  private syncVisibleTours() {
+    const range = planningRange(this.plan);
+    this.reportRows = this.plan.view === 'lista' ? this.rows : this.rows.filter(t => overlaps(t, range));
+    let visible: TourEntry[] = [];
+    if (this.selected) visible = [this.selected];
+    else if (this.plan.view === 'lista') visible = this.rows.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize);
+    else if (this.plan.view === 'cronograma' || this.plan.scale === 'dia') visible = this.reportRows;
+    const key = visible.map(t => t.id).join(',');
+    if (key === this.teamPage) return;
+    this.teamPage = key;
+    this.teamSub?.unsubscribe();
+    this.teamSub = from(visible.filter(t => t.teamNames === undefined)).pipe(
+      mergeMap(tour => this.teamFor(tour), 3)
+    ).subscribe(({tour, names}) => tour.teamNames = names);
+  }
+
+  private teamFor(tour: TourEntry) {
+    return this.service.getTourCoordinators(tour.id).pipe(
+      timeout(15000),
+      map(team => ({tour, names:team.filter(person => person.active !== false).map(person =>
+        [person.name, person.lastname].filter(Boolean).join(' ').trim() || 'Nombre por verificar')})),
+      catchError(() => of({tour, names:null as string[] | null}))
+    );
+  }
+
+  clear() { this.filters = { ...DEFAULT_FILTERS }; this.filter(); }
+  status = readinessStatus;
+  get orderedTasks() {
+    if (!this.selected) return [];
+    const priority = (key: string) => this.selected.pending.includes(key) ? 0 : this.selected.unknown.includes(key) ? 1 : 2;
+    return this.tasks.slice().sort((a,b) => priority(a.key) - priority(b.key));
+  }
+
+  private openForm<T>(component: ComponentType<T>, title: string, data?: unknown, refreshOnClose = true) {
+    const roster = component === (TourViewAlumnsModalComponent as ComponentType<any>);
+    const config: MatDialogConfig = { data, ariaLabel: title, width: roster ? '65rem' : '36rem', maxWidth:'calc(100vw - 20px)',
+      maxHeight:'calc(100vh - 24px)', autoFocus:roster ? 'first-heading' : false, panelClass:roster ? 'roster-dialog' : 'trip-sheet-dialog' };
+    const closed = this.dialog.open(component, config).afterClosed();
+    if (refreshOnClose) this.life.add(closed.subscribe(() => this.reload()));
+  }
+  manage(key: string) {
+    const t = this.selected;
+    if (!t) return;
+    const task = {record:t.record, action:key};
+    switch (key) {
+      case 'Nómina':
+        if (t.record.addAlumnListDocComputed || (t.passengers || 0) > 0) this.openForm(TourViewAlumnsModalComponent, 'Nómina de pasajeros', { id:t.id, school:t.school, course:t.course, season:t.season });
+        else if (!this.readOnly) this.editRoster(t);
+        else this.rosterPrompt = true;
+        break;
+      case 'Coordinador': this.openForm(TourAddCoordinatorModalComponent, 'Coordinadores de la gira', task); break;
+      case 'Bus': this.openForm(TourViewBusModalComponent, 'Buses de la gira', task); break;
+      case 'Chofer':
+        this.openForm(TourViewDriverModalComponent, 'Choferes de la gira', {...task,
+          onDriversRead: (present: boolean | null) => {
+            t.driverFromDialog = true;
+            setDriver(t,present);
+            this.filter(false);
           }
-        );
-      }
-    });
-  }
-
-  private refreshAlumnosCount(row: any) {
-    this.girasServices.obtenerDetalleGira(row.tourSalesId).subscribe({
-      next: (detalle) => {
-        row.detalle = detalle;
-        row.alumnosCount = this.calcTotalParticipantes(detalle);
-        row.addAlumnListDoc = (row.alumnosCount ?? 0) > 0;
-      },
-      error: (e) => console.error('Error al obtener detalle de gira', e),
-    });
-  }
-
-  private calcTotalParticipantes(d: any): number {
-    const hombres = Number(d?.cantidadHombres ?? 0);
-    const mujeres = Number(d?.cantidadMujeres ?? 0);
-    const acompF = Number(d?.acompananteFemenino ?? 0);
-    const acompM = Number(d?.acompananteMasculino ?? 0);
-    const sum = hombres + mujeres + acompF + acompM;
-    if (Number.isFinite(sum) && sum > 0) return sum;
-
-    const fallback = Number(d?.tourSalesStudentCount ?? 0);
-    return Number.isFinite(fallback) ? fallback : 0;
-  }
-
-  showSuccessDialog() {
-    Swal.fire({
-      icon: 'success',
-      title: 'Oops...',
-      text: 'Archivo cargado exitosamente'
-    });
-  }
-
-  showDuplicateRutsDialog(duplicates: any) {
-    const duplicateList = duplicates.map((p: any) =>
-      `${p.rutPassenger} - ${p.namePassenger} ${p.lastNamePassenger}`
-    ).join('<br>');
-    Swal.fire({
-      title: '¡Atención!',
-      html: 'Existen RUT duplicados:<br>' + duplicateList,
-      icon: 'warning',
-      confirmButtonText: 'Aceptar',
-      confirmButtonColor: '#3085d6',
-      focusCancel: true
-    }).then((result) => {
-      if (result.isConfirmed) {
-        this.obtenerGiras();
-      }
-    });
-  }
-
-  obtenerGirasAntiguo() {
-    Swal.fire({
-      title: 'Cargando...',
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        forkJoin({
-          giras: this.girasServices.obtenerGiras(),
-          communes: this.communesService.ObtenerCommunes()
-        }).pipe(
-          tap(({ giras, communes }) => {
-            const communesMap = new Map<number, string>();
-            communes.forEach(c => communesMap.set(c.communesId, String(c.communesName)));
-            giras.forEach(row => {
-              (row as any).communeName = communesMap.get(row.communeId) || '-';
-            });
-            this.dataSource = new MatTableDataSource(giras);
-            this.dataSource.paginator = this.paginator;
-            this.dataSource.sort = this.sort;
-          }),
-          switchMap(({ giras }) => {
-            if (!giras.length) return of(null);
-            const tasks = giras.map(row =>
-              this.girasServices.obtenerDetalleGira(row.tourSalesId).pipe(
-                tap(detalle => {
-                  (row as any).detalle = detalle;
-                  (row as any).alumnosCount = this.calcTotalParticipantes(detalle);
-                  (row as any).addAlumnListDoc = ((row as any).alumnosCount ?? 0) > 0;
-                }),
-                catchError(err => {
-                  console.error('Detalle falla para tourSalesId:', row.tourSalesId, err);
-                  (row as any).addAlumnListDoc = false;
-                  (row as any).alumnosCount = 0;
-                  return of(null);
-                })
-              )
-            );
-            return forkJoin(tasks);
-          }),
-          finalize(() => Swal.close())
-        ).subscribe();
-      },
-    });
-  }
-
-  getCoordinatorColor(row: any): string {
-    return row.tourSalesCoordinatorSelected ? 'green-button' : 'grey-button';
-  }
-
-  getTripulationColor(row: any): string {
-    if (row.addTripulation) return 'green-button';
-    return row.tourSalesTripulationSelected > 0 ? 'yellow-button' : 'grey-button';
-  }
-
-  decodeTourUuid(uuid: string) {
-    const len = uuid.length;
-    if (len === 17) {
-      return {
-        tour: uuid.substring(0, 3),
-        tourGroups: uuid.substring(3, 5),
-        comuna: uuid.substring(5, 10),
-        colegio: uuid.substring(10, 15),
-        addCourse: uuid.substring(15, 17)
-      };
+        }, false);
+        break;
+      case 'Hotel': this.openForm(TourAddHotelModalComponent, 'Alojamiento', task); break;
+      case 'Seguro':
+      case 'Programa': this.openForm(TourDownloadDocumentModalComponent, 'Documentos de la gira', task); break;
     }
-    if (len === 19) {
-      return {
-        tour: uuid.substring(0, 3),
-        tourGroups: uuid.substring(3, 7),
-        comuna: "SIN DATOS",
-        colegio: "SIN DATOS",
-        addCourse: uuid.substring(17, 19)
-      };
-    }
-    if (uuid === "CMB20251510231103B") {
-      return {
-        tour: "CMB",
-        tourGroups: "2025",
-        comuna: "SIN DATOS",
-        colegio: "SIN DATOS",
-        addCourse: "3B"
-      };
-    }
-    throw new Error("Formato de tourSalesUuid inválido: " + uuid);
   }
-
-  private parseDate(value: string): number | null {
-    if (!value) return null;
-    const parts = value.split('-');
-    if (parts.length !== 3) return null;
-    const [day, month, year] = parts.map(Number);
-    return new Date(year, month - 1, day).getTime();
+  editRoster(t: TourEntry) {
+    if (this.readOnly || !t.code) return;
+    this.dialog.open(SheetDialogComponent, {data:{module:'passengers',title:'Pasajeros',action:'workbook',tripCode:t.code},
+      width:'670px',maxWidth:'95vw',maxHeight:'92vh',ariaLabel:'Planilla de pasajeros de esta gira',autoFocus:false
+    }).afterClosed().subscribe(saved=>{if(saved)this.reload();});
   }
+  exportList() {
+    this.life.add(this.service.exportGiras().subscribe({ next: blob => saveAs(blob, 'giras.xlsx'), error: () => Swal.fire('No se pudo descargar el listado', 'Vuelve a intentarlo.', 'error') }));
+  }
+  manifest(t: TourEntry) {
+    this.life.add(this.service.listPDF(t.id).subscribe({ next: pdf => saveAs(new Blob([pdf], { type: 'application/pdf' }), 'manifiesto_gira_' + t.code + '.pdf'),
+      error: () => Swal.fire('No se pudo descargar el manifiesto', 'Vuelve a intentarlo.', 'error') }));
+  }
+  async remove(t: TourEntry) {
+    if (this.readOnly) return;
+    const answer = await Swal.fire({ title: '¿Eliminar esta gira?', text: t.school + ' · ' + t.course + ' (' + t.code + '). Esta acción es permanente.',
+      icon: 'warning', showCancelButton: true, focusCancel: true, confirmButtonText: 'Eliminar gira', cancelButtonText: 'Cancelar' });
+    if (!answer.isConfirmed) return;
+    this.life.add(this.service.deleteGira(t.id).subscribe({ next: () => { this.router.navigate(['/tours'],{replaceUrl:true}); this.reload(); },
+      error: () => Swal.fire('No se pudo eliminar la gira', 'Vuelve a intentarlo.', 'error') }));
+  }
+  ngOnDestroy() { this.teamSub?.unsubscribe(); this.driverSub?.unsubscribe(); this.fetchSub?.unsubscribe(); this.life.unsubscribe(); }
 }

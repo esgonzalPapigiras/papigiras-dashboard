@@ -1,0 +1,82 @@
+<div class="directory" [class.mobile-detail]="compactDetail">
+  <ng-template #passengerRole let-person>
+    <span class="passenger-role" [attr.data-role]="person.roleLabel">
+      <i class="mi" aria-hidden="true">{{person.roleIcon}}</i>{{person.roleLabel}}
+    </span>
+  </ng-template>
+  <ng-template #filterSelect let-f>
+    <select [attr.aria-label]="f.name" [ngModel]="selectedFilters[f.key] || ''" (ngModelChange)="setFilter(f.key, $event)">
+      <option value="">{{f.all}}</option>
+      <option *ngFor="let choice of filterOptions[f.key]" [value]="choice">{{choice}}</option>
+    </select>
+  </ng-template>
+  <div class="directory-tools" [class.with-filters]="filters.length > 1">
+    <label class="search"><i class="mi" aria-hidden="true">search</i><input type="search" [attr.aria-label]="'Buscar en '+spec.plural" [placeholder]="'Buscar en '+spec.plural.toLowerCase()" [(ngModel)]="query" (input)="update()"></label>
+    <label *ngIf="filters.length === 1 && filterOptions[filters[0].key]?.length" class="dir-select">
+      <span>{{filters[0].name}}</span><ng-container *ngTemplateOutlet="filterSelect; context: {$implicit:filters[0]}"></ng-container>
+    </label>
+    <ng-container *ngIf="filters.length > 1">
+      <button type="button" class="pilo-secondary filter-toggle" [attr.aria-controls]="kind+'-filters'" [attr.aria-expanded]="filtersOpen"
+        [disabled]="loading || failed" (click)="filtersOpen=!filtersOpen">
+        <i class="mi" aria-hidden="true">tune</i>Filtros<span class="filter-count" *ngIf="filterCount">{{filterCount}}</span>
+      </button>
+      <button type="button" class="subtle filter-clear" *ngIf="filterCount" (click)="clearFilters()">Limpiar filtros</button>
+    </ng-container>
+    <label class="dir-select"><span>Ordenar por</span><select [(ngModel)]="sortedBy" (change)="update()"><option *ngFor="let f of fields" [ngValue]="f">{{f.name}}</option></select></label>
+    <button class="direction" (click)="reverse=!reverse;update()" [attr.aria-label]="reverse?'Cambiar a orden ascendente':'Cambiar a orden descendente'" [title]="reverse?'Orden descendente':'Orden ascendente'"><i class="mi" aria-hidden="true">{{reverse?'south':'north'}}</i></button>
+    <app-report-button [snapshot]="exportRows" label="los registros filtrados" [disabled]="loading || failed || !rows.length"></app-report-button>
+  </div>
+  <section *ngIf="filters.length > 1" class="directory-filters" [id]="kind+'-filters'" [hidden]="!filtersOpen || loading || failed"
+    [attr.aria-label]="'Filtros de '+spec.plural.toLowerCase()">
+    <label *ngFor="let f of filters" class="filter-field">
+      <span>{{f.name}}</span>
+      <span class="filter-control" [class.applied]="selectedFilters[f.key]">
+        <ng-container *ngTemplateOutlet="filterSelect; context: {$implicit:f}"></ng-container>
+        <i class="mi" aria-hidden="true">expand_more</i>
+      </span>
+    </label>
+  </section>
+  <p *ngIf="loading" class="notice" role="status">Cargando {{spec.plural.toLowerCase()}}…</p>
+  <p *ngIf="failed" class="notice" role="alert">No se pudo leer el directorio. <button type="button" (click)="retry.emit()">Reintentar</button></p>
+  <div class="dir-columns" *ngIf="!loading && !failed">
+    <section class="dir-index panel" [attr.aria-label]="spec.plural">
+      <header><h2>{{spec.plural}}</h2><span aria-live="polite">{{rows.length}}</span></header>
+      <div *ngFor="let row of rows.slice(page*pageSize,(page+1)*pageSize)" class="dir-item" [class.with-actions]="rowActions" [class.chosen]="selected===row">
+        <button #recordButton type="button" class="dir-row" [class.chosen]="selected===row" (click)="select(row,recordButton)" [attr.aria-current]="selected===row ? 'true' : null">
+        <span class="record-icon" [class.person]="kind==='passengers'||kind==='coordinator'">
+          <img *ngIf="portraits.photo(row) as photo; else rowPlaceholder" [src]="photo" (error)="portraits.unreadable(row,photo)" alt="">
+          <ng-template #rowPlaceholder><ng-container *ngIf="kind==='passengers'||kind==='coordinator'; else symbol">{{initials(title(row))}}</ng-container></ng-template>
+          <ng-template #symbol><i class="mi" aria-hidden="true">{{spec.icon}}</i></ng-template>
+        </span>
+        <span class="record-name">
+          <span [class.record-title]="kind==='passengers'"><b>{{title(row)}}</b>
+            <ng-container *ngIf="kind==='passengers'">
+              <ng-container *ngTemplateOutlet="passengerRole; context: {$implicit:row}"></ng-container>
+            </ng-container>
+          </span>
+          <small *ngIf="subtitle(row) as description">{{description}}</small>
+        </span><i class="mi arrow" aria-hidden="true">chevron_right</i>
+        </button>
+        <div *ngIf="rowActions" class="dir-row-actions"><ng-container *ngTemplateOutlet="rowActions; context: {$implicit:row, title:title(row)}"></ng-container></div>
+      </div>
+      <p *ngIf="!rows.length" class="empty">{{query||filterCount?'No hay coincidencias.':'Sin registros disponibles.'}}
+        <button type="button" class="subtle" *ngIf="query||filterCount" (click)="clear()">{{filters.length > 1 ? 'Ver todos los pasajeros' : 'Limpiar búsqueda'}}</button>
+      </p>
+      <footer *ngIf="rows.length"><small>Página {{page+1}} de {{pageCount}}</small><div class="pager"><button [disabled]="page===0" (click)="turn(-1)" aria-label="Página anterior">‹</button><button [disabled]="page+1>=pageCount" (click)="turn(1)" aria-label="Página siguiente">›</button></div></footer>
+    </section>
+    <section class="record-detail panel" *ngIf="selected as r" aria-label="Ficha del registro">
+      <button class="mobile-back subtle" (click)="back()"><i class="mi" aria-hidden="true">arrow_back</i> Volver al listado</button>
+      <header><div class="record-emblem" [class.portrait]="portraits.photo(r)">
+        <img *ngIf="portraits.photo(r) as photo; else detailPlaceholder" [src]="photo" (error)="portraits.unreadable(r,photo)" [alt]="'Foto de perfil de '+title(r)">
+        <ng-template #detailPlaceholder><i class="mi" aria-hidden="true">{{spec.icon}}</i></ng-template>
+      </div><div><small>{{spec.singular}}</small><h2 tabindex="-1" #detailHeading>{{title(r)}}</h2></div></header>
+      <dl><div *ngFor="let f of spec.detail"><dt>{{f.name}}</dt><dd>
+        <ng-container *ngIf="kind==='passengers' && f.keys[0]==='roleLabel'; else fieldText">
+          <ng-container *ngTemplateOutlet="passengerRole; context: {$implicit:r}"></ng-container>
+        </ng-container>
+        <ng-template #fieldText>{{value(r,f) === '' ? 'Sin registrar' : value(r,f)}}</ng-template>
+      </dd></div></dl>
+      <div class="record-actions" *ngIf="actions"><ng-container *ngTemplateOutlet="actions; context: {$implicit:r}"></ng-container></div>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,10 @@
+.assigned-team {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.assigned-team li {
+  padding: .6rem 0;
+  border-bottom: 1px solid var(--line);
+}

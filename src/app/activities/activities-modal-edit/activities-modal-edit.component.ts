@@ -1,9 +1,7 @@
 import { Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { Activities } from 'app/models/activities';
-import { Suppliers } from 'app/models/suppliers';
 import { ActivitiesService } from 'app/services/activities.service';
-import { SuppliersService } from 'app/services/suppliers.service';
 import Swal from 'sweetalert2';
 
 @Component({
@@ -15,38 +13,16 @@ export class ActivitiesModalEditComponent implements OnInit {
 
   actividad: Activities;
   newActividad: Activities = new Activities();
-  suppliers: Suppliers[];
 
   constructor(
     public dialogRef: MatDialogRef<ActivitiesModalEditComponent>,
     public dialog: MatDialog,
-    private supplierService: SuppliersService,
     private activitiesService: ActivitiesService,
     @Inject(MAT_DIALOG_DATA) public data: any,
   ) { }
 
-  ngOnInit(): void {
-    if (this.data) {
-      this.actividad = this.data;
-    }
-    this.obtenerSuppliers();
-  }
-
-  obtenerSuppliers() {
-    Swal.fire({
-      title: "Cargando...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.supplierService.obtenerSuppliers().subscribe((respon) => {
-          this.suppliers = respon;
-          if (this.suppliers && this.suppliers.length > 0) {
-            this.actividad.id_supplier = this.suppliers[0].suppliers_id;
-          }
-          Swal.close();
-        });
-      },
-    });
+  ngOnInit() {
+    this.actividad = { ...this.data, id_supplier:this.data.supplier_id ?? this.data.id_supplier };
   }
 
   onSave() {
@@ -57,7 +33,7 @@ export class ActivitiesModalEditComponent implements OnInit {
       didOpen: () => {
         Swal.showLoading();
         this.newActividad.id_supplier = this.actividad.id_supplier
-        this.newActividad.itinerary_active = false
+        this.newActividad.itinerary_active = this.data.itinerary_selected
         this.newActividad.itinerary_description = this.actividad.itinerary_description
         this.newActividad.itinerary_id = this.actividad.itinerary_id
         this.newActividad.itinerary_includes = this.actividad.itinerary_includes

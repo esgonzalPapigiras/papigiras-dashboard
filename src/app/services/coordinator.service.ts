@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Coordinator } from 'app/models/coordinator';
@@ -10,8 +11,7 @@ import { Observable } from 'rxjs';
 })
 export class CoordinatorService {
 
-  token = 'Bearer eyJhbGciOiJIUzUxMiJ9.eyJqdGkiOiJhdXRoVG9rZW4iLCJzdWIiOiJhcHBMYW5kZXJvcyIsImF1dGhvcml0aWVzIjpbIlJPTEVfVVNFUiJdLCJpYXQiOjE3Mzk3NTYyNTMsImV4cCI6MTc0MDYyMDI1M30.KzjMglLVW6Sy9IDI4xNoYf8SZU1NAlVCQRQhVZsAaig_c4N0or8JRYkKLv53i20e2I9EAE0GHlA_2bwAd8IDag';
-  url = 'https://stingray-app-9tqd9-djh6d.ondigitalocean.app';
+  url = environment.apiUrl;
   //url = 'http://localhost:8084';
 
   constructor(private http: HttpClient) { }
@@ -45,7 +45,7 @@ export class CoordinatorService {
   public coordinatorCreate(coordinator: Coordinator): Observable<any> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
     return this.http.post(this.url.concat('/api/coordinator/web/create'), JSON.stringify(coordinator), { headers });
   }
@@ -54,7 +54,7 @@ export class CoordinatorService {
     const params = new HttpParams().set('id', id.toString());
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
     return this.http.post(this.url.concat('/api/coordinator/web/update'), JSON.stringify(coordinator), { headers, params });
   }
@@ -62,7 +62,7 @@ export class CoordinatorService {
   fetchImage(rut: string): Observable<Blob> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`
+      'Authorization': localStorage.getItem('token') || ''
     });
     return this.http.get<Blob>(this.url.concat(`/api/coordinator/web/images/${rut}`), { headers, responseType: 'blob' as 'json' });
   }
@@ -76,7 +76,7 @@ export class CoordinatorService {
     formData.append('folder', folder);
     // Configurar los encabezados de la solicitud
     const headers = new HttpHeaders({
-      'Authorization': `Bearer ${localStorage.getItem('token')}` // Si es necesario, agrega el token de autorización
+      'Authorization': localStorage.getItem('token') || '' // Si es necesario, agrega el token de autorización
     });
     // Realizar la solicitud POST para subir el archivo
     return this.http.post(this.url.concat('/api/tour/sales/web/s3/upload/picture'), formData, { headers });

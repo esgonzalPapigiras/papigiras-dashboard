@@ -1,328 +1,236 @@
-import { AfterViewInit, Component, Inject, OnInit, ViewChild } from '@angular/core';
-import Swal from 'sweetalert2';
-import { saveAs } from 'file-saver';
-import { PassengerDTO } from 'app/models/passengerList';
-import { MatTableDataSource } from '@angular/material/table';
-import { MatPaginator } from '@angular/material/paginator';
-import { MatSort } from '@angular/material/sort';
+import { Component, ElementRef, Inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog } from '@angular/material/dialog';
+import { Observable, Subscription } from 'rxjs';
+import Swal from 'sweetalert2';
+import { PassengerDTO } from 'app/models/passengerList';
+import { TourSalesDetail } from 'app/models/toursalesdetail';
 import { ToursServicesService } from 'app/services/tours-services.service';
-import { catchError, finalize, of, tap } from 'rxjs';
 import { PassengerEditDialogComponent } from '../passenger-edit-dialog/passenger-edit-dialog.component';
-import { MedicalRecordDialogComponent } from '../medical-record-dialog/medical-record-dialog.component';
 import { PassengerAdultEditDialogComponent } from '../passenger-adult-edit-dialog/passenger-adult-edit-dialog.component';
+import { MedicalRecordDialogComponent } from '../medical-record-dialog/medical-record-dialog.component';
+import { Report } from '../../operations/report';
+import { MedicalFileDialogComponent } from '../../passengers/medical-file-dialog.component';
+import { environment } from 'environments/environment';
+
+type Group = 'students' | 'adults';
+type Field = keyof PassengerDTO;
+interface Column { key: Field; label: string; }
+interface RosterContext { id: number; school?: string; course?: string; season?: string; }
+
+const identityColumns: Column[] = [
+  {key: 'passengersIdentification', label: 'RUT'},
+  {key: 'passengersNames', label: 'Nombres'},
+  {key: 'passengersFatherLastName', label: 'Apellidos'}
+];
+const columnsByGroup: Record<Group, Column[]> = {
+  students: [...identityColumns,
+    {key: 'passengersSize', label: 'Talla'}, {key: 'passengersDiet', label: 'Dieta'},
+    {key: 'namePassengersAttorney', label: 'Apoderado'}, {key: 'emailPassengersAttorney', label: 'Correo del apoderado'},
+    {key: 'phonePassengersAttorney', label: 'Teléfono del apoderado'}],
+  adults: [...identityColumns, {key: 'passengersPhone', label: 'Teléfono'}, {key: 'passengersEmail', label: 'Correo'}]
+};
+
+function valueOf(row: PassengerDTO, field: Field): string {
+  if (field === 'passengersFatherLastName') {
+    return [row.passengersFatherLastName, row.passengersMotherLastName].filter(Boolean).join(' ');
+  }
+  return String(row[field] ?? '');
+}
+
+function normalize(text: string): string {
+  return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
 
 @Component({
   selector: 'app-tour-view-alumns-modal',
   templateUrl: './tour-view-alumns-modal.component.html',
   styleUrls: ['./tour-view-alumns-modal.component.scss']
 })
-export class TourViewAlumnsModalComponent implements OnInit, AfterViewInit {
-
-  dataSourceAlumnos = new MatTableDataSource<PassengerDTO>([]);
-  displayedColumnsAlumnos: string[] = [
-    'passengersIdentification',
-    'passengersNames',
-    'passengersFatherLastName',
-    'passengersSize',
-    'passengersDiet',
-    'namePassengersAttorney',
-    'emailPassengersAttorney',
-    'phonePassengersAttorney',
-    'acciones',
+export class TourViewAlumnsModalComponent implements OnInit, OnDestroy {
+  @ViewChild('scrollArea') private scrollArea: ElementRef<HTMLElement>;
+  readonly groups: {key: Group; label: string}[] = [
+    {key: 'students', label: 'Alumnos'}, {key: 'adults', label: 'Acompañantes'}
   ];
-  displayedColumnsAcompanantes = [
-    'passengersIdentification',
-    'passengersNames',
-    'passengersFatherLastName',
-    'passengersPhone',
-    'passengersEmail',
-    'acciones'
-  ];
-  dataSourceAcompanantes = new MatTableDataSource<PassengerDTO>();
+  readonly readOnly = environment.readOnly;
+  readonly sizes = [5, 10, 25, 100];
+  readonly lists: Record<Group, PassengerDTO[] | null> = {students: null, adults: null};
+  readonly errors: Record<Group, boolean> = {students: false, adults: false};
+  group: Group = 'students';
+  orderBy: Field | '' = 'passengersFatherLastName';
+  descending = false;
+  query = '';
+  filtered: PassengerDTO[] = [];
+  pageRows: PassengerDTO[] = [];
+  page = 0;
+  pageSize = 5;
+  private detail: TourSalesDetail | null = null;
+  private countsLoading = false;
+  private reads = new Subscription();
+  private readonly collator = new Intl.Collator('es-CL', {numeric: true, sensitivity: 'base'});
 
-  @ViewChild('paginatorAlumn') paginatorAlumn!: MatPaginator;
-  @ViewChild('paginatorAcompanantes') paginatorAcompanantes!: MatPaginator;
+  constructor(private dialog: MatDialog, @Inject(MAT_DIALOG_DATA) public data: RosterContext,
+              private tours: ToursServicesService) {}
 
-  @ViewChild('sortAlumn') sortAlumn!: MatSort;
-  @ViewChild('sortAcompanantes') sortAcompanantes!: MatSort;
+  ngOnInit() { this.refresh(); }
+  ngOnDestroy() { this.reads.unsubscribe(); }
 
-  total = 0;
-
-  constructor(
-    public dialog: MatDialog,
-    @Inject(MAT_DIALOG_DATA) public data,
-    private girasServices: ToursServicesService
-  ) { }
-  ngOnInit(): void { }
-  ngAfterViewInit(): void {
-    this.dataSourceAlumnos.paginator = this.paginatorAlumn;
-    this.dataSourceAlumnos.sort = this.sortAlumn;
-
-    this.dataSourceAcompanantes.paginator = this.paginatorAcompanantes;
-    this.dataSourceAcompanantes.sort = this.sortAcompanantes;
-    this.ObtenerListaAlumnos();
-    this.ObtenerListaAcompanantes();
-    this.refreshCounts();
+  get context(): string {
+    return [this.data.school || this.detail?.nameClient, this.data.course || this.detail?.courseClient,
+      this.data.season || this.detail?.seasonClient].filter(Boolean).join(' · ');
   }
-  ObtenerListaAlumnos(): void {
-    Swal.fire({ title: 'Cargando...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  get total(): number | null {
+    const {students, adults} = this.lists;
+    return students && adults ? students.length + adults.length : null;
+  }
+  get groupLabel(): string { return this.group === 'students' ? 'Alumnos' : 'Acompañantes'; }
+  get columns(): Column[] { return columnsByGroup[this.group]; }
+  get first(): number { return this.page * this.pageSize; }
 
-    this.girasServices.listAlumn(this.data.id).pipe(
-      tap((respon: PassengerDTO[] | null | undefined) => {
-        console.log(respon)
-        this.dataSourceAlumnos.data = respon ?? [];
-        // reasegurar refs
-        this.dataSourceAlumnos.paginator = this.paginatorAlumn;
-        this.dataSourceAlumnos.sort = this.sortAlumn;
-      }),
-      catchError(err => {
-        console.error('Error listAlumn:', err);
-        this.dataSourceAlumnos.data = [];
-        return of([]);
-      }),
-      finalize(() => Swal.close())
-    ).subscribe();
+  breakdown(group: Group): string {
+    if (!this.detail) return this.countsLoading ? 'Cargando desglose…' : 'Desglose sin información';
+    const women = group === 'students' ? this.detail.cantidadMujeres : this.detail.acompananteFemenino;
+    const men = group === 'students' ? this.detail.cantidadHombres : this.detail.acompananteMasculino;
+    return [women == null ? '— mujeres' : women + (Number(women) === 1 ? ' mujer' : ' mujeres'),
+      men == null ? '— hombres' : men + (Number(men) === 1 ? ' hombre' : ' hombres')].join(' · ');
   }
-  ObtenerListaAcompanantes() {
-    this.girasServices.listAcompanantes(this.data.id).pipe(
-      tap(res => {
-        console.log('Acompanantes response:', res);   // <-- print it here
-        this.dataSourceAcompanantes.data = res || [];
-      }),
-      catchError(err => {
-        console.error('Error listAcompanantes:', err);
-        this.dataSourceAcompanantes.data = [];
-        return of([]);
-      })
-    ).subscribe();
+
+  fullName(row: PassengerDTO): string {
+    return [row.passengersNames, row.passengersFatherLastName, row.passengersMotherLastName].filter(Boolean).join(' ');
   }
-  refreshCounts(): void {
-    this.girasServices.obtenerDetalleGira(this.data.id).subscribe({
-      next: (detalle) => {
-        //console.log(detalle)
-        this.data.detalle = detalle;
-        this.total = this.calcTotalParticipantes(detalle) || Number(detalle?.tourSalesStudentCount || 0);
-        //console.log(this.data.detalle)
-        //console.log(this.total)
+  trackPassenger(_index: number, person: PassengerDTO) { return person.passengersId; }
+
+  refresh() {
+    this.reads.unsubscribe();
+    this.reads = new Subscription();
+    this.detail = null;
+    this.countsLoading = true;
+    this.load('students', this.tours.listAlumn(this.data.id));
+    this.load('adults', this.tours.listAcompanantes(this.data.id));
+    this.reads.add(this.tours.obtenerDetalleGira(this.data.id).subscribe({
+      next: detail => { this.detail = detail; this.countsLoading = false; },
+      error: () => { this.countsLoading = false; }
+    }));
+  }
+
+  private load(group: Group, request: Observable<PassengerDTO[]>) {
+    this.lists[group] = null;
+    this.errors[group] = false;
+    if (this.group === group) { this.filtered = []; this.pageRows = []; }
+    this.reads.add(request.subscribe({
+      next: rows => {
+        this.lists[group] = rows == null ? [] : Array.isArray(rows) ? rows : null;
+        this.errors[group] = this.lists[group] === null;
+        if (this.group === group) this.apply();
       },
-      error: (e) => console.error('Error al obtener detalle de gira', e),
-    });
+      error: () => { this.errors[group] = true; }
+    }));
   }
-  private calcTotalParticipantes(d: any): number {
-    const h = Number(d?.cantidadHombres ?? 0);
-    const m = Number(d?.cantidadMujeres ?? 0);
-    const af = Number(d?.acompananteFemenino ?? 0);
-    const am = Number(d?.acompananteMasculino ?? 0);
-    const sum = h + m + af + am;
-    return Number.isFinite(sum) && sum > 0 ? sum : 0;
-  }
-  voucherRecord(_row: PassengerDTO): void {
-    // TODO: implementar si lo necesitas
-  }
-  openViewDialog(row: PassengerDTO): void {
-    const ref = this.dialog.open(PassengerEditDialogComponent, {
-      width: '720px',
-      disableClose: true,
-      data: row
-    });
-    ref.afterClosed().subscribe((updated?: PassengerDTO) => {
-      if (updated) {
-        // opción A: recargar toda la lista
-        this.ObtenerListaAlumnos();
-        this.ObtenerListaAcompanantes()
-        // opción B (opcional): si prefieres no recargar todo, actualiza solo la fila
-        // this.updateRowInTable(updated);
-      }
-    });
-  }
-  openAdultDialog(row: any): void {
-    const ref = this.dialog.open(PassengerAdultEditDialogComponent, {
-      width: '720px',
-      disableClose: true,
-      data: row
-    });
 
-    ref.afterClosed().subscribe((updated?: any) => {
-      if (updated) {
-        this.ObtenerListaAcompanantes();
-        this.refreshCounts();
-      }
-    });
+  selectGroup(group: Group) {
+    if (group === this.group) return;
+    this.group = group;
+    if (this.orderBy && !this.columns.some(col => col.key === this.orderBy)) {
+      this.orderBy = 'passengersFatherLastName';
+      this.descending = false;
+    }
+    this.apply(true);
   }
-  eliminarPasajero(row: PassengerDTO) {
-    console.log(row)
-    const nombre = row.passengersNames || row.namePassengersAttorney || '';
-    const identificacion = row.passengersIdentification || '';
+  clearSearch() { this.query = ''; this.apply(true); }
+  reverse() { this.descending = !this.descending; this.apply(true); }
 
-    Swal.fire({
-      title: '¿Eliminar pasajero?',
-      html: `
-      <div style="text-align:left">
-        <div><strong>Nombre:</strong> ${nombre}</div>
-        <div><strong>Identificación:</strong> ${identificacion}</div>
-      </div>
-    `,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, eliminar',
-      cancelButtonText: 'Cancelar',
-      reverseButtons: true,
-    }).then(result => {
-      if (!result.isConfirmed) return;
-      // 1) Definir ID a enviar
-      const idParam = (row.passengersUuid && String(row.passengersUuid).trim().length > 0)
-        ? String(row.passengersUuid)
-        : String(row.passengersId ?? '');
-      if (!idParam) {
-        Swal.fire({ icon: 'warning', title: 'Sin ID', text: 'No se encontró el identificador del pasajero.' });
-        return;
-      }
-      Swal.fire({ title: 'Eliminando...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
-      this.girasServices.deletePassenger(row.passengersId).subscribe({
-        next: (resp) => {
-          if (resp?.status === 'success') {
-            this.ObtenerListaAlumnos();
-            Swal.fire({
-              icon: 'success',
-              title: 'Eliminado',
-              text: resp.message || 'Pasajero eliminado correctamente',
-              timer: 1600,
-              showConfirmButton: false
-            });
-          } else {
-            Swal.fire({
-              icon: 'error',
-              title: 'No se pudo eliminar',
-              text: resp?.message || 'La operación fue rechazada por el servidor'
-            });
-          }
-        },
-        error: (err) => {
-          const serverMsg = err?.error?.message;
-          Swal.fire({
-            icon: 'error',
-            title: 'Error',
-            text: serverMsg || 'No se pudo eliminar el pasajero'
-          });
-        }
+  apply(resetPage = false) {
+    if (resetPage) this.page = 0;
+    const terms = normalize(this.query.trim()).split(/\s+/).filter(Boolean);
+    const rows = this.lists[this.group] || [];
+    const columns = this.columns;
+    this.filtered = rows.filter(row => {
+      if (!terms.length) return true;
+      const compactId = normalize(String(row.passengersIdentification || '')).replace(/[.\-\s]/g, '');
+      const text = normalize(columns.map(col => valueOf(row, col.key)).concat(compactId).join(' '));
+      return terms.every(term => {
+        const idTerm = term.replace(/[.\-]/g, '');
+        return text.includes(term) || (!!idTerm && compactId.includes(idTerm));
       });
     });
+    const key = this.orderBy;
+    if (key) {
+      const direction = this.descending ? -1 : 1;
+      this.filtered.sort((a, b) => direction * this.collator.compare(valueOf(a, key), valueOf(b, key)));
+    }
+    this.updatePage();
   }
-  eliminarAcompanante(row: PassengerDTO) {
-    const nombre = row.passengersNames || '';
-    const identificacion = row.passengersIdentification || '';
-    Swal.fire({
-      title: '¿Eliminar acompañante?',
-      html: `
-      <div style="text-align:left">
-        <div><strong>Nombre:</strong> ${nombre}</div>
-        <div><strong>Identificación:</strong> ${identificacion}</div>
-      </div>
-    `,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, eliminar',
-      cancelButtonText: 'Cancelar',
-      reverseButtons: true,
-    }).then(result => {
-      if (!result.isConfirmed) return;
-      const idParam = Number(row.passengersId);
-      if (!idParam || isNaN(idParam)) {
-        Swal.fire({
-          icon: 'warning',
-          title: 'Sin ID',
-          text: 'No se encontró el identificador del acompañante.'
-        });
-        return;
-      }
-      Swal.fire({
-        title: 'Eliminando...',
-        allowOutsideClick: false,
-        didOpen: () => Swal.showLoading()
-      });
-      this.girasServices.deletePassenger(idParam).subscribe({
-        next: (resp) => {
-          if (resp?.status === 'success') {
-            this.ObtenerListaAcompanantes();
-            Swal.fire({
-              icon: 'success',
-              title: 'Eliminado',
-              text: resp.message || 'Acompañante eliminado correctamente',
-              timer: 1600,
-              showConfirmButton: false
-            });
-          } else {
-            Swal.fire({
-              icon: 'error',
-              title: 'No se pudo eliminar',
-              text: resp?.message || 'La operación fue rechazada por el servidor'
-            });
-          }
-        },
-        error: (err) => {
-          const serverMsg = err?.error?.message;
-          Swal.fire({
-            icon: 'error',
-            title: 'Error',
-            text: serverMsg || 'No se pudo eliminar el acompañante'
-          });
-        }
-      });
+
+  private updatePage() {
+    const lastPage = Math.max(0, Math.ceil(this.filtered.length / this.pageSize) - 1);
+    this.page = Math.max(0, Math.min(this.page, lastPage));
+    this.pageRows = this.filtered.slice(this.first, this.first + this.pageSize);
+  }
+  goPage(delta: number) {
+    this.page += delta;
+    this.updatePage();
+    const area = this.scrollArea.nativeElement;
+    const list = area.querySelector('.roster-list');
+    if (list) area.scrollTop += Math.min(0, list.getBoundingClientRect().top - area.getBoundingClientRect().top);
+  }
+
+  exportRoster = (): Report => ({
+    title: 'Nómina de ' + this.groupLabel.toLowerCase(),
+    context: [this.context, this.query.trim()].filter(Boolean).join(' · '),
+    columns: this.columns.map(column => column.label),
+    rows: this.filtered.map(row => this.columns.map(column => valueOf(row, column.key)))
+  });
+
+  edit(row: PassengerDTO) {
+    if (this.readOnly) return;
+    const config = {width: '720px', disableClose: true, data: row};
+    const ref = this.group === 'adults' ? this.dialog.open(PassengerAdultEditDialogComponent, config) : this.dialog.open(PassengerEditDialogComponent, config);
+    ref.afterClosed().subscribe(updated => { if (updated) this.refresh(); });
+  }
+
+  async remove(row: PassengerDTO) {
+    const role = this.group === 'students' ? 'pasajero' : 'acompañante';
+    if (this.readOnly) return;
+    const person = [this.fullName(row), row.passengersIdentification].filter(Boolean).join(' · ');
+    const result = await Swal.fire({
+      title: '¿Eliminar ' + role + '?', text: 'Se eliminará el registro de ' + person + '.',
+      icon: 'warning', showCancelButton: true, confirmButtonText: 'Sí, eliminar', cancelButtonText: 'Cancelar',
+      reverseButtons: true, focusCancel: true
     });
-  }
-  medicalRecord(row: any): void {
-    console.log(row)
-    // Si YA tiene ficha -> descarga
-    if (row.medicalRecord) {
-      Swal.fire({
-        title: 'Buscando el archivo...',
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading();
-          this.girasServices
-            .downloadDocumentMedical(this.data.id, row.passengersId, row.passengersIdentification)
-            .subscribe({
-              next: (response) => {
-                const blob = new Blob([response]);
-                // agrega extensión si corresponde (ej: .pdf)
-                saveAs(blob, `${row.passengersIdentification}.pdf`);
-                Swal.close();
-              },
-              error: (err) => {
-                console.error('Error downloading the file: ', err);
-                Swal.close();
-                Swal.fire({ icon: 'error', title: 'Error', text: 'No se pudo descargar la ficha.' });
-              },
-            });
-        },
-      });
+    if (!result.isConfirmed) return;
+    if (!row.passengersId) {
+      Swal.fire({icon: 'warning', title: 'Falta el identificador del pasajero.'});
       return;
     }
-
-    // Si NO tiene ficha -> abrir modal para crear
-    //console.log(this.data)
-    const dialogRef = this.dialog.open(MedicalRecordDialogComponent, {
-      width: '760px',
-      disableClose: true,
-      data: {
-        idTour: this.data.id,                // viene de tu componente padre
-        idPassenger: row.passengersId,       // del registro
-        // Si quieres prefijar nombres/apellidos/curso/colegio desde row, puedes pasarlos aquí:
-        nombres: row.passengersNames,
-        apellidos: `${row.passengersFatherLastName ?? ''} ${row.passengersMotherLastName ?? ''}`.trim(),
-        RUT: row.passengersIdentification,
-        curso: row.passengersCourse,
-        fechaNacimiento: row.passengersBirthDate,
+    Swal.fire({title: 'Eliminando…', allowOutsideClick: false, didOpen: () => Swal.showLoading()});
+    this.tours.deletePassenger(row.passengersId).subscribe({
+      next: response => {
+        if (response?.status !== 'success') {
+          Swal.fire({icon: 'error', title: 'No se pudo eliminar', text: response?.message || 'El servidor rechazó el cambio.'});
+          return;
+        }
+        this.refresh();
+        Swal.fire({icon: 'success', title: 'Eliminado', timer: 1400, showConfirmButton: false});
       },
+      error: () => Swal.fire({icon: 'error', title: 'No se pudo eliminar el pasajero.'})
     });
+  }
 
-    dialogRef.afterClosed().subscribe((createdOk: boolean) => {
-      if (createdOk) {
-        // marca visualmente que ya tiene ficha (opcional refrescar desde backend)
-        row.medicalRecord = true;
-        Swal.fire({ icon: 'success', title: 'Ficha creada', text: 'Se guardó la ficha médica.' });
+  private openMedical(row: PassengerDTO) {
+    this.dialog.open(MedicalFileDialogComponent, {
+      data: {...row, passengersUuid: String(this.data.id), collegeName: this.data.school},
+      width: '450px', maxWidth: 'calc(100vw - 24px)', panelClass: 'trip-sheet-dialog'
+    });
+  }
+  medicalRecord(row: PassengerDTO): void {
+    if (row.medicalRecord === true) { this.openMedical(row); return; }
+    if (row.medicalRecord !== false || this.readOnly) return;
+    const ref = this.dialog.open(MedicalRecordDialogComponent, {
+      width: '760px', disableClose: true, data: {
+        idTour: this.data.id, idPassenger: row.passengersId, nombres: row.passengersNames,
+        apellidos: valueOf(row, 'passengersFatherLastName'), RUT: row.passengersIdentification,
+        curso: row.passengersCourse, fechaNacimiento: row.passengersBirthDate
       }
     });
+    ref.afterClosed().subscribe(created => { if (created) this.refresh(); });
   }
 }

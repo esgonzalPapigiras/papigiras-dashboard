@@ -18,6 +18,8 @@ import { saveAs } from 'file-saver';
   styleUrls: ['./activities.component.scss']
 })
 export class ActivitiesComponent implements OnInit {
+  loadingDirectory = true;
+  directoryError = false;
 
   displayedColumns: string[] = ["itinerary_name", "itinerary_description", "acciones"];
   dataSource = new MatTableDataSource<ActivitiesDTOList>();
@@ -48,7 +50,7 @@ export class ActivitiesComponent implements OnInit {
       cancelButtonText: "Cancelar",
     }).then((result) => {
       if (result.isConfirmed) {
-        console.log(event.itinerary_id);
+
         // Llamamos al servicio para eliminar el coordinador
         this.activitiesService.deleteActivities(event.itinerary_id).subscribe(
           (response) => {
@@ -83,34 +85,24 @@ export class ActivitiesComponent implements OnInit {
 
   editarBranch(row: any) {
     const dialogRef = this.dialog.open(ActivitiesModalEditComponent, {
-      width: "1300px",
-      height: "600px",
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
       data: row,
     });
-    dialogRef.afterClosed().subscribe({});
+    dialogRef.afterClosed().subscribe(changed => { if (changed) this.obtenerActividades(); });
   }
 
   obtenerActividades() {
-    Swal.fire({
-      title: "Cargando...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.activitiesService.obtenerActividades().subscribe((respon) => {
-          console.log(respon)
-          this.dataSource = new MatTableDataSource(respon);
-          this.dataSource.paginator = this.paginator;
-          this.dataSource.sort = this.sort;
-          Swal.close();
-        });
-      },
+    this.loadingDirectory = true;
+    this.directoryError = false;
+    this.activitiesService.obtenerActividades().subscribe({
+      next: rows => { this.dataSource.data = rows || []; this.loadingDirectory = false; },
+      error: () => { this.loadingDirectory = false; this.directoryError = true; }
     });
   }
 
   addBranch() {
     const dialogRef = this.dialog.open(ActivitiesModalCreateComponent, {
-      width: "1300px",
-      height: "600px",
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
     });
     dialogRef.afterClosed().subscribe((result) => {
       if (result === true) {
@@ -151,7 +143,7 @@ export class ActivitiesComponent implements OnInit {
         didOpen: () => {
           Swal.showLoading();
           this.activitiesService.uploadFile(file).subscribe(response => {
-            console.log('response.status');
+
             if (response.code === "0") {
               this.showSuccessDialog();
               this.obtenerActividades();
@@ -159,7 +151,7 @@ export class ActivitiesComponent implements OnInit {
               this.showSuccessDialogError();
             }
           }, error => {
-            console.log(error);
+
             // Maneja cualquier error durante la carga
             Swal.fire({
               icon: "error",

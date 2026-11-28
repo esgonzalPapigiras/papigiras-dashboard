@@ -1,3 +1,4 @@
+import { environment } from '../../environments/environment';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { TripulationAvionDTO } from 'app/models/avionList';
@@ -23,7 +24,7 @@ import { catchError, map, Observable } from 'rxjs';
 })
 export class ToursServicesService {
 
-  url = 'https://stingray-app-9tqd9-djh6d.ondigitalocean.app';
+  url = environment.apiUrl;
   //url = 'http://localhost:8084';
 
   constructor(private http: HttpClient) { }
@@ -55,7 +56,7 @@ export class ToursServicesService {
   public actualizarBus(payload: TripulationBusDTO) {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
 
     return this.http.post(this.url.concat('/api/tour/sales/web/update/bus'), JSON.stringify(payload), { headers });
@@ -63,7 +64,7 @@ export class ToursServicesService {
   public updateTripulation(payload: TripulationsDTO) {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
 
     return this.http.post(this.url.concat('/api/tour/sales/web/update/tripulation'), JSON.stringify(payload), { headers });
@@ -176,6 +177,11 @@ export class ToursServicesService {
       { headers }
     );
   }
+  public hotelForTrip(tourCode: string): Observable<{ hotelName: string | null }> {
+    const headers = new HttpHeaders({ Authorization: localStorage.getItem('token') || '' });
+    return this.http.get<{ hotelName: string | null }>(this.url + '/api/tour/sales/web/get/id', { headers, params: { id: tourCode } });
+  }
+
   public updateHotelName(tourId: number, hotelName: string): Observable<{ hotelName: string | null; addHotel: boolean }> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
@@ -323,12 +329,7 @@ export class ToursServicesService {
       .set('id', id)
       .set('folderName', uuid)
       .set('fileName', fileName);
-    return this.http.delete(this.url.concat('/api/tour/sales/web/deleteDocument'), { headers, params }).pipe(
-      catchError(error => {
-        console.error('Error deleting document:', error);
-        throw new Error('Failed to delete document');
-      })
-    );
+    return this.http.delete(this.url.concat('/api/tour/sales/web/deleteDocument'), { headers, params });
   }
   listPDF(id: number): Observable<ArrayBuffer> {
     const params = new HttpParams().set('id', id.toString());
@@ -384,7 +385,7 @@ export class ToursServicesService {
   public tourCreate(tour: any): Observable<any> {
     const headers = new HttpHeaders({
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${localStorage.getItem('token')}`  // Asegúrate de usar el formato adecuado para el token
+      'Authorization': localStorage.getItem('token') || ''  // Asegúrate de usar el formato adecuado para el token
     });
 
     return this.http.post(this.url.concat('/api/tour/sales/web/create'), JSON.stringify(tour), { headers });
@@ -426,7 +427,7 @@ export class ToursServicesService {
   }
   public exportGiras(): Observable<Blob> {
     const headers = new HttpHeaders({
-      Authorization: `Bearer ${localStorage.getItem('token')}`
+      Authorization: localStorage.getItem('token') || ''
     });
     return this.http.get(
       this.url.concat('/api/tour/sales/web/export'),

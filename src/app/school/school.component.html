@@ -1,57 +1,14 @@
-<div class="main-content" style="width: 100%; padding: 20px">
-    <div class="container-fluid" style="width: 100%; padding: 20px">
-        <div class="row">
-            <div class="col-md-12" style="width: 100%; padding: 20px">
-                <div class="button-container"
-                    style="display: flex;gap: 15px;justify-content: start;margin-bottom: 10px;">
-                    <button mat-raised-button color="primary" (click)="addSchool()">
-                        Agregar Colegio
-                    </button>
-                    <button mat-raised-button color="primary" (click)="triggerFileInput()">
-                        Carga Masiva de Colegios
-                    </button>
-                    <input #fileInput type="file" (change)="onFileSelected($event)" accept=".xlsx,.xls"
-                        style="display: none" />
-                    <button mat-raised-button color="warning" (click)="downloadTemplate()">
-                        Descargar plantilla Colegios
-                    </button>
-                    <button mat-raised-button color="warning" (click)="downloadColegios()">
-                        Descargar Colegios
-                    </button>
-                </div>
-                <div class="card">
-                    <div class="card-header card-header-danger">
-                        <h4 class="card-title">Mantenedor Colegios</h4>
-                    </div>
-                    <div class="card-body">
-                        <mat-form-field appearance="standard">
-                            <mat-label>Filtro</mat-label>
-                            <input matInput (keyup)="applyFilter($event)" placeholder="Busqueda ...." #input />
-                        </mat-form-field>
-                        <table mat-table [dataSource]="dataSourceColegios" class="mat-elevation-z8" matSort (matSortChange)="announceSortChange($event)">
-                            <ng-container matColumnDef="id">
-                                <th mat-header-cell *matHeaderCellDef class="table-cell" mat-sort-header sortActionDescription="Sort by id">ID</th>
-                                <td mat-cell *matCellDef="let element" class="table-cell" style="padding-right:16px;">
-                                    {{element.id}}</td>
-                            </ng-container>
-                            <ng-container matColumnDef="name">
-                                <th mat-header-cell *matHeaderCellDef class="table-cell" mat-sort-header sortActionDescription="Sort by name">Nombre</th>
-                                <td mat-cell *matCellDef="let element" class="table-cell">
-                                    {{element.name}}</td>
-                            </ng-container>
-                            <ng-container matColumnDef="numeral" >
-                                <th mat-header-cell *matHeaderCellDef mat-sort-header>Numeral</th>
-                                <td mat-cell *matCellDef="let element">
-                                    {{ element.numeral }}
-                                </td>
-                            </ng-container>
-                            <tr mat-header-row *matHeaderRowDef="displayedColumnsColegios"></tr>
-                            <tr mat-row *matRowDef="let row; columns: displayedColumnsColegios"></tr>
-                        </table>
-                        <mat-paginator [pageSizeOptions]="[25, 50, 100, 250]" aria-label="Select page of users"></mat-paginator>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="ops-page directory-page"><div class="page-head"><div><div class="eyebrow"><span class="line"></span> CATÁLOGO</div><h1>Colegios</h1><p>Consulta los establecimientos y abre sus giras.</p></div><div class="tour-tools"><app-sheet-tools #workbook module="school" title="Colegios" createLabel="Nuevo colegio" (saved)="ObtenerListaColegios()"></app-sheet-tools><ng-container *ngIf="workbook.readOnly"><button class="pilo-secondary" [matMenuTriggerFor]="sheetMenu"><i class="mi" aria-hidden="true">table_chart</i>Planillas<i class="mi" aria-hidden="true">expand_more</i></button>
+        <mat-menu #sheetMenu="matMenu">
+
+          <button mat-menu-item (click)="downloadTemplate()"><mat-icon>description</mat-icon>Descargar plantilla</button>
+          <button mat-menu-item (click)="downloadColegios()"><mat-icon>file_download</mat-icon>Descargar planilla completa</button>
+        </mat-menu></ng-container></div></div>
+  <app-directory [loading]="loadingDirectory" [failed]="directoryError" (retry)="ObtenerListaColegios()" kind="school" [records]="dataSourceColegios.data">
+    <ng-template let-row>
+      <button data-edicion class="pilo-secondary" (click)="workbook.open('edit',row.id)">Editar ficha</button>
+      <button data-edicion class="pilo-secondary" (click)="workbook.open('delete',row.id)">Eliminar</button>
+      <a class="pilo-secondary" routerLink="/tours" [queryParams]="{colegio:row.name}"><i class="mi" aria-hidden="true">directions_bus</i>Ver giras del colegio</a>
+    </ng-template>
+  </app-directory>
 </div>

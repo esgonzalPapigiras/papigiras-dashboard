@@ -27,3 +27,11 @@ export interface PassengerDTO {
     voucher?: boolean; // Opcional
     medicalRecord?: boolean; // Opcional
   }
+
+export function medicalFileName(passenger: PassengerDTO): string {
+  const name = [passenger.passengersNames, passenger.passengersFatherLastName, passenger.passengersMotherLastName]
+    .filter(Boolean).join(' ');
+  const parts = [name, passenger.passengersIdentification].filter(Boolean);
+  const safe = parts.join(' - ').replace(/[\\/:*?"<>|\u0000-\u001F]/g, ' ').replace(/\s+/g, ' ').trim();
+  return (safe || 'Ficha médica') + '.pdf';
+}

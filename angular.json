@@ -9,6 +9,7 @@
       "projectType": "application",
       "architect": {
         "build": {
+          "defaultConfiguration": "production",
           "builder": "@angular-devkit/build-angular:browser",
           "options": {
             "outputPath": "dist",
@@ -23,7 +24,10 @@
             "styles": [
               "node_modules/perfect-scrollbar/css/perfect-scrollbar.css",
               "src/assets/scss/material-dashboard.scss",
-              "src/assets/css/demo.css"
+              "src/assets/css/demo.css",
+              "node_modules/leaflet/dist/leaflet.css",
+              "src/assets/pilo/panel.css",
+              "src/assets/pilo/interactions.css"
             ],
             "scripts": [
               "node_modules/jquery/dist/jquery.js",
@@ -42,7 +46,29 @@
             ]
           },
           "configurations": {
-            "production": {
+            "administracion": {
+              "optimization": { "scripts": true, "styles": { "minify": false, "inlineCritical": false }, "fonts": false },
+              "aot": true,
+              "sourceMap": false,
+              "outputHashing": "all",
+              "fileReplacements": [
+                { "replace": "src/environments/environment.ts", "with": "src/environments/environment.administracion.ts" }
+              ]
+            },
+            "consulta": {
+              "optimization": { "scripts": true, "styles": { "minify": false, "inlineCritical": false }, "fonts": false },
+              "aot": true,
+              "sourceMap": false,
+              "outputHashing": "all",
+              "fileReplacements": [
+                { "replace": "src/environments/environment.ts", "with": "src/environments/environment.consulta.ts" }
+              ]
+            },
+            "preview": {
+                "optimization":false,"sourceMap":false,"namedChunks":true,
+                "fileReplacements":[{"replace":"src/environments/environment.ts","with":"src/environments/environment.preview.ts"}]
+              },
+              "production": {
               "optimization": {
                 "scripts": true,
                 "styles": {
@@ -123,7 +149,10 @@
             "styles": [
               "node_modules/perfect-scrollbar/css/perfect-scrollbar.css",
               "src/assets/scss/material-dashboard.scss",
-              "src/assets/css/demo.css"
+              "src/assets/css/demo.css",
+              "node_modules/leaflet/dist/leaflet.css",
+              "src/assets/pilo/panel.css",
+              "src/assets/pilo/interactions.css"
             ],
             "assets": [
               "src/assets",

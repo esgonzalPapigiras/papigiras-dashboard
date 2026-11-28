@@ -63,11 +63,11 @@
       <ng-container matColumnDef="acciones">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>Acciones</th>
         <td mat-cell *matCellDef="let rows" class="action-buttons">
-          <button mat-icon-button color="primary" (click)="openViewDialog(rows)" matTooltip="Editar">
+          <button data-edicion mat-icon-button color="primary" (click)="openViewDialog(rows)" matTooltip="Editar">
             <mat-icon>edit</mat-icon>
           </button>
 
-          <button mat-icon-button color="primary" (click)="deleteAction(rows)" matTooltip="Eliminar">
+          <button data-edicion mat-icon-button color="primary" (click)="deleteAction(rows)" matTooltip="Eliminar">
             <mat-icon>delete</mat-icon>
           </button>
         </td>
@@ -145,7 +145,7 @@
       <ng-container matColumnDef="acciones">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>Acciones</th>
         <td mat-cell *matCellDef="let alumn" class="action-buttons">
-          <button mat-icon-button [color]="alumn.medicalRecord ? 'accent' : 'primary'" (click)="medicalRecord(alumn)"
+          <button [attr.data-edicion]="alumn.medicalRecord ? null : ''" mat-icon-button [color]="alumn.medicalRecord ? 'accent' : 'primary'" (click)="medicalRecord(alumn)"
             matTooltip="Ficha Medica">
             <mat-icon>medical_information</mat-icon>
           </button>
@@ -154,11 +154,11 @@
             <mat-icon>file_open</mat-icon>
           </button>
 
-          <button mat-icon-button color="primary" (click)="openViewDialog(alumn)" matTooltip="Editar">
+          <button data-edicion mat-icon-button color="primary" (click)="openViewDialog(alumn)" matTooltip="Editar">
             <mat-icon>edit</mat-icon>
           </button>
 
-          <button mat-icon-button color="primary" (click)="deleteAction(alumn)" matTooltip="Eliminar">
+          <button data-edicion mat-icon-button color="primary" (click)="deleteAction(alumn)" matTooltip="Eliminar">
             <mat-icon>delete</mat-icon>
           </button>
         </td>
@@ -202,11 +202,11 @@
       <ng-container matColumnDef="acciones">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>Acciones</th>
         <td mat-cell *matCellDef="let row" class="action-buttons">
-          <button mat-icon-button color="primary" (click)="openViewDialog(row)" matTooltip="Editar">
+          <button data-edicion mat-icon-button color="primary" (click)="openViewDialog(row)" matTooltip="Editar">
             <mat-icon>edit</mat-icon>
           </button>
 
-          <button mat-icon-button color="primary" (click)="deleteAction(row)" matTooltip="Eliminar">
+          <button data-edicion mat-icon-button color="primary" (click)="deleteAction(row)" matTooltip="Eliminar">
             <mat-icon>delete</mat-icon>
           </button>
         </td>
@@ -249,11 +249,11 @@
       <ng-container matColumnDef="acciones">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>Acciones</th>
         <td mat-cell *matCellDef="let row" class="action-buttons">
-          <button mat-icon-button color="primary" (click)="openViewDialog(row)" matTooltip="Editar">
+          <button data-edicion mat-icon-button color="primary" (click)="openViewDialog(row)" matTooltip="Editar">
             <mat-icon>edit</mat-icon>
           </button>
 
-          <button mat-icon-button color="primary" (click)="deleteAction(row)" matTooltip="Eliminar">
+          <button data-edicion mat-icon-button color="primary" (click)="deleteAction(row)" matTooltip="Eliminar">
             <mat-icon>delete</mat-icon>
           </button>
         </td>
@@ -296,11 +296,11 @@
       <ng-container matColumnDef="acciones">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>Acciones</th>
         <td mat-cell *matCellDef="let row" class="action-buttons">
-          <button mat-icon-button color="primary" (click)="openViewDialog(row)" matTooltip="Editar">
+          <button data-edicion mat-icon-button color="primary" (click)="openViewDialog(row)" matTooltip="Editar">
             <mat-icon>edit</mat-icon>
           </button>
 
-          <button mat-icon-button color="primary" (click)="deleteAction(row)" matTooltip="Eliminar">
+          <button data-edicion mat-icon-button color="primary" (click)="deleteAction(row)" matTooltip="Eliminar">
             <mat-icon>delete</mat-icon>
           </button>
         </td>
@@ -344,11 +344,11 @@
       <ng-container matColumnDef="acciones">
         <th mat-header-cell *matHeaderCellDef mat-sort-header>Acciones</th>
         <td mat-cell *matCellDef="let row" class="action-buttons">
-          <button mat-icon-button color="primary" (click)="openViewDialog(row)" matTooltip="Editar">
+          <button data-edicion mat-icon-button color="primary" (click)="openViewDialog(row)" matTooltip="Editar">
             <mat-icon>edit</mat-icon>
           </button>
 
-          <button mat-icon-button color="primary" (click)="deleteAction(row)" matTooltip="Eliminar">
+          <button data-edicion mat-icon-button color="primary" (click)="deleteAction(row)" matTooltip="Eliminar">
             <mat-icon>delete</mat-icon>
           </button>
         </td>

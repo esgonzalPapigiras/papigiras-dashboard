@@ -1,10 +1,5 @@
-<div class="modal-header">
-    <h5 class="modal-title">Ingresar Datos</h5>
-    <button type="button" class="close" aria-label="Close" (click)="onCancel()">
-        <span aria-hidden="true">&times;</span>
-    </button>
-</div>
-<div class="modal-body">
+<header class="task-modal-head"><h2 mat-dialog-title>Editar programa</h2><button class="iconbtn" type="button" mat-dialog-close aria-label="Cerrar ventana"><i class="mi" aria-hidden="true">close</i></button></header>
+<div class="modal-body agency-form">
     <form #programForm="ngForm">
         <div class="form-row">
             <div class="form-group col-md-6">
@@ -13,12 +8,12 @@
                     name="tours_name" required />
             </div>
             <div class="form-group col-md-6">
-                <label for="cantidadDias">Nombre Programa</label>
+                <label for="longName">Nombre del programa</label>
                 <input type="text" class="form-control" id="longName" [(ngModel)]="program.longName" name="longName"
                     required />
             </div>
             <div class="form-group col-md-6">
-                <label for="cantidadNoches">Descripcion</label>
+                <label for="descripcion">Descripción</label>
                 <input type="text" class="form-control" id="descripcion" [(ngModel)]="program.descripcion"
                     name="descripcion" required />
             </div>
@@ -27,5 +22,5 @@
 </div>
 <div class="modal-footer">
     <button type="button" class="btn btn-secondary" (click)="onCancel()">Cancelar</button>
-    <button type="button" class="btn btn-primary" [disabled]="!programForm.valid" (click)="onSave()">Guardar</button>
+    <button data-edicion type="button" class="btn btn-primary" [disabled]="!programForm.valid" (click)="onSave()">Guardar cambios</button>
 </div>

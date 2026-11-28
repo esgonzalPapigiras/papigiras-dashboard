@@ -1,21 +1,20 @@
-table {
-  width: 100%;
+.document-list-heading, .audience-actions {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
 }
+.audience {
+  display: flex; align-items: flex-start; gap: .65rem; margin: .1rem 0 .65rem;
+  padding: .65rem .8rem; border: 1px solid #d3dcd7; border-radius: .65rem; background: #f4f6f4; color: #34473e;
+}
+.audience.shared { background: #e7f5ed; border-color: #acd4bc; color: #15553e; }
+.audience.unconfirmed { background: #fff6e4; border-color: #e5c88f; color: #694717; }
+.audience .mi { font-size: 1.15rem; }
+.audience strong, .audience-edit b { font-size: .9rem; }
+.audience small, .audience-edit small { display: block; font-size: .82rem; line-height: 1.4; margin-top: .15rem; }
+.audience-edit { margin: .75rem 0; min-width: 0; border: 1px solid #c6d6cc; border-radius: .7rem; padding: .7rem .8rem; }
+.audience-edit legend { font-size: 1rem; line-height: 1.4; font-weight: 650; padding: 0 .25rem; width: auto; margin-bottom: .3rem; }
+.audience-edit label { display: flex; align-items: flex-start; gap: .65rem; padding: .5rem 0; cursor: pointer; color: #253b30; opacity: 1; }
+.audience-edit input { accent-color: #175d50; margin-top: .25rem; }
+.audience-actions { justify-content: flex-end; margin-top: .65rem; }
+.ts-person b { overflow-wrap: anywhere; }
 
-.mat-form-field {
-  font-size: 14px;
-  width: 100%;
-}
-
-td.action-cell,
-th.action-cell {
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  vertical-align: middle;
-}
-
-.action-buttons {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
+.audience-edit label small { color: #43594d; }

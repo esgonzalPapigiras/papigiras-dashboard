@@ -1,3 +1,7 @@
-<div *ngIf="imageUrl">
-    <img [src]="imageUrl" alt="Imagen del coordinador" />
-</div>
+<h2 mat-dialog-title>Foto de perfil</h2>
+<mat-dialog-content>
+  <p>{{data.name}}</p>
+  <img *ngIf="data.photo() as photo; else empty" [src]="photo" [alt]="'Foto de perfil de '+data.name">
+  <ng-template #empty><p role="status">Aún no hay una foto disponible.</p></ng-template>
+</mat-dialog-content>
+<mat-dialog-actions align="end"><button type="button" mat-button mat-dialog-close>Cerrar</button></mat-dialog-actions>

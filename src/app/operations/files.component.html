@@ -1,0 +1,25 @@
+<div class="ops-page">
+<div class="page-head"><div><div class="eyebrow"><span class="line"></span> OPERACIONES</div>
+<h1>{{folder ? folder.school : 'Archivos de gira'}}</h1>
+<p>{{folder ? [folder.course,folder.code,folder.destination].join(' · ') : 'Vouchers, documentos y fotos organizados por gira.'}}</p></div>
+<button *ngIf="folder" class="pilo-secondary" (click)="refreshFolder()" [disabled]="loadingFiles"><i class="mi" aria-hidden="true">refresh</i>Actualizar carpeta</button></div>
+<div [hidden]="!!folder"><app-file-index #catalog [active]="!folder" [csv]="false" (opened)="navigate($event.id)" (loaded)="syncFolder($event)">
+  <app-report-button [snapshot]="catalog.exportReport" label="archivos de gira" [disabled]="!catalog.visible.length"></app-report-button>
+</app-file-index></div>
+<div *ngIf="folder" class="files-report"><app-report-button [snapshot]="exportFiles" label="archivos de gira" [disabled]="tabError || (kind==='PHOTO' ? !haveMarks : loadingFiles)"></app-report-button></div>
+<ng-container *ngIf="folder"><button class="subtle" (click)="navigate(null)"><i class="mi" aria-hidden="true">arrow_back</i> Todas las carpetas</button><section class="panel file-panel"><div class="pills" role="group" aria-label="Categoría de archivos"><button *ngFor="let tab of tabList" [class.on]="kind===tab[0]" [attr.aria-pressed]="kind===tab[0]" (click)="chooseTab(tab[0])">{{tab[1]}} <b>{{count(tab[0])}}{{tab[0]==='PHOTO'?' hitos':''}}</b></button></div>
+<p class="notice" role="status" *ngIf="kind==='PHOTO' ? loadingMarks && !haveMarks : loadingFiles">Consultando {{kind==='PHOTO'?'hitos':'archivos'}}…</p>
+<p class="notice" role="status" *ngIf="tabError">{{kind==='PHOTO' ? galleryError : 'No se pudo leer esta categoría.'}} <button (click)="retryCategory()">Reintentar</button></p>
+<ng-container *ngIf="kind==='PHOTO' ? haveMarks : !loadingFiles && !tabError">
+<ng-container *ngIf="kind==='GENERAL'||kind==='VOUCHER'"><div class="file-row" *ngFor="let f of files"><i class="file-icon mi" aria-hidden="true">{{kind==='VOUCHER'?'confirmation_number':'description'}}</i><div><b>{{f.name}}</b><small>{{f.activityName || f.originalName}}</small></div><button class="iconbtn" (click)="download(f)" [attr.aria-label]="'Descargar '+f.name"><i class="mi" aria-hidden="true">download</i></button></div><p class="empty" *ngIf="!files.length">Esta carpeta aún no tiene {{kind==='VOUCHER'?'vouchers':'documentos internos'}}.</p></ng-container>
+<ng-container *ngIf="kind==='PUBLIC'"><div class="file-row" *ngFor="let d of publicDocs"><i class="file-icon mi" aria-hidden="true">description</i><div><b>{{documentLabel(d.documentType)}}</b><small>{{d.documentName}}</small><small>{{documentAudience(d)}}</small></div><button class="iconbtn" (click)="legacy(d)" aria-label="Descargar documento"><i class="mi" aria-hidden="true">download</i></button></div><p class="empty" *ngIf="!publicDocs.length">Aún no hay documentos de gira.</p></ng-container>
+<ng-container *ngIf="kind==='PHOTO'">
+  <div class="pills albums" role="group" aria-label="Hitos de la gira">
+    <button type="button" *ngFor="let h of marks; trackBy: trackHito" (click)="selectedHito=h" [class.on]="selectedHito===h" [attr.aria-pressed]="selectedHito===h">
+      {{h.binnacleTitulo || 'Hito'}} · {{h.photoIds.length}} {{h.photoIds.length===1?'foto':'fotos'}}
+    </button>
+  </div>
+  <p class="empty" *ngIf="!marks.length">Esta gira aún no tiene hitos publicados.</p>
+  <app-hito-gallery *ngIf="selectedHito" [tourId]="folder.id" [hito]="selectedHito"></app-hito-gallery>
+</ng-container></ng-container>
+<p role="status" *ngIf="message" class="notice">{{message}}</p></section><a class="text-action" routerLink="/tours" [queryParams]="{gira:folder.id}">Gestionar esta gira <i class="mi" aria-hidden="true">arrow_forward</i></a></ng-container></div>

@@ -16,6 +16,8 @@ import { MatDialog } from '@angular/material/dialog';
   styleUrls: ['./suppliers.component.scss']
 })
 export class SuppliersComponent implements OnInit {
+  loadingDirectory = true;
+  directoryError = false;
 
   displayedColumns: string[] = ["nameSuppliers", "contactSuppliers", "emailSuppliers","phoneSuppliers", "acciones"];
   dataSource = new MatTableDataSource<Suppliers>();
@@ -48,7 +50,7 @@ export class SuppliersComponent implements OnInit {
       cancelButtonText: "Cancelar",
     }).then((result) => {
       if (result.isConfirmed) {
-        console.log(event.itinerary_id);
+
         // Llamamos al servicio para eliminar el coordinador
         this.supplierService.deletesuppliers(event.suppliers_id).subscribe(
           (response) => {
@@ -87,34 +89,25 @@ export class SuppliersComponent implements OnInit {
 
   editarBranch(row: any) {
     const dialogRef = this.dialog.open(SuppliersModalEditComponent, {
-      width: "1300px",
-      height: "600px",
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
       data: row,
     });
 
-    dialogRef.afterClosed().subscribe({});
+    dialogRef.afterClosed().subscribe(() => this.obtenerSuppliers());
   }
 
   obtenerSuppliers() {
-    Swal.fire({
-      title: "Cargando...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.supplierService.obtenerSuppliers().subscribe((respon) => {
-          this.dataSource = new MatTableDataSource(respon);
-          this.dataSource.paginator = this.paginator;
-          this.dataSource.sort = this.sort;
-          Swal.close();
-        });
-      },
+    this.loadingDirectory = true;
+    this.directoryError = false;
+    this.supplierService.obtenerSuppliers().subscribe({
+      next: rows => { this.dataSource.data = rows || []; this.loadingDirectory = false; },
+      error: () => { this.loadingDirectory = false; this.directoryError = true; }
     });
   }
 
   addBranch() {
     const dialogRef = this.dialog.open(SuppliersModalCreateComponent, {
-      width: "1300px",
-      height: "600px",
+      width: "820px", maxWidth: "96vw", maxHeight: "90vh",
     });
 
     dialogRef.afterClosed().subscribe((result) => {

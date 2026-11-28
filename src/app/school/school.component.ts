@@ -15,6 +15,8 @@ import { saveAs } from 'file-saver';
   styleUrls: ['./school.component.scss']
 })
 export class SchoolComponent implements OnInit {
+  loadingDirectory = true;
+  directoryError = false;
 
   @ViewChild(MatPaginator) paginator: MatPaginator;
   @ViewChild(MatSort) sort: MatSort;
@@ -34,30 +36,13 @@ export class SchoolComponent implements OnInit {
   }
 
   ObtenerListaColegios() {
-    Swal.fire({
-      title: "Cargando...",
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-        this.girasServices.listCollege().subscribe((respon) => {
-          console.log(respon)
-          // Guarda sólo los primeros 100 colegios
-          const primerosCien = respon.slice(0, 100);
-          this.dataSourceColegios = new MatTableDataSource(respon);
-          this.dataSourceColegios.paginator = this.paginator;
-          this.dataSourceColegios.sort = this.sort;
-          Swal.close();
-        });
-      },
+    this.loadingDirectory = true;
+    this.directoryError = false;
+    this.girasServices.listCollege().subscribe({
+      next: rows => { this.dataSourceColegios.data = rows || []; this.loadingDirectory = false; },
+      error: () => { this.loadingDirectory = false; this.directoryError = true; }
     });
   }
-
-  addSchool() { }
-  triggerFileInput() {
-    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
-    fileInput?.click(); // Abre el cuadro de diálogo de selección de archivo
-  }
-  onFileSelected(event: any) { }
   downloadTemplate(): void {
     const url = 'assets/templates/Colegios_CargaMasiva.xlsx';
     fetch(url)
